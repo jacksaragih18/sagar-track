@@ -3,1068 +3,2637 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
     <meta name="theme-color" content="#0f172a">
+
     <meta name="referrer" content="no-referrer">
 
     <title>SAGAR TRACK</title>
 
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin="anonymous">
+
+    <link rel="stylesheet" href="./style.css">
+
     <style>
-        :root {
-            --navy: #0f172a;
-            --blue: #2563eb;
-            --blue-hover: #1d4ed8;
-            --white: #ffffff;
-            --text: #0f172a;
-            --muted: #64748b;
-            --border: #e2e8f0;
-            --green: #16a34a;
-            --red: #dc2626;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            min-height: 100vh;
-            min-height: 100dvh;
-            font-family: Arial, Helvetica, sans-serif;
-            background: radial-gradient(
-                ellipse at top,
-                #1e3a5f,
-                #0f172a 65%
-            );
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 24px;
-        }
-
         [hidden] {
             display: none !important;
         }
 
-        .container {
+        #dashboardMap,
+        #liveMap,
+        #historyMap {
             width: 100%;
-            max-width: 420px;
-        }
-
-        .brand {
-            text-align: center;
-            margin-bottom: 28px;
-            color: white;
-        }
-
-        .logo {
-            width: 68px;
-            height: 68px;
-            margin: 0 auto 18px;
-            border-radius: 20px;
-            background: var(--blue);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 10px 30px #2563eb40;
-        }
-
-        .logo svg {
-            width: 38px;
-            height: 38px;
-        }
-
-        .brand h1 {
-            font-size: 28px;
-            letter-spacing: 3px;
-            margin: 0;
-        }
-
-        .card {
-            background: white;
-            border-radius: 20px;
-            padding: 32px;
-            box-shadow: 0 20px 60px #00000030;
-        }
-
-        .card h2 {
-            color: var(--text);
-            margin: 0 0 10px;
-            font-size: 25px;
-        }
-
-        .description {
-            color: var(--muted);
-            font-size: 14px;
-            line-height: 1.6;
-            margin: 0 0 28px;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        label {
-            display: block;
-            font-size: 14px;
-            font-weight: 600;
-            color: #334155;
-            margin-bottom: 9px;
-        }
-
-        .input-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-
-        .input-icon {
-            position: absolute;
-            left: 14px;
-            width: 19px;
-            height: 19px;
-            color: var(--muted);
-            pointer-events: none;
-        }
-
-        input {
-            width: 100%;
-            height: 50px;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 0 45px;
-            outline: none;
-            color: var(--text);
-            font-size: 16px;
-            background: #f8fafc;
-            transition: 0.2s;
-        }
-
-        input:focus {
-            border-color: var(--blue);
-            box-shadow: 0 0 0 3px #2563eb15;
-            background: white;
-        }
-
-        .toggle-password {
-            position: absolute;
-            right: 10px;
-            border: 0;
-            background: transparent;
-            color: var(--muted);
-            cursor: pointer;
-            padding: 8px;
-            display: flex;
-        }
-
-        .toggle-password svg {
-            width: 20px;
-            height: 20px;
-        }
-
-        .primary-button {
-            width: 100%;
-            height: 50px;
-            border: 0;
-            border-radius: 10px;
-            background: var(--blue);
-            color: white;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            transition: 0.2s;
-        }
-
-        .primary-button:hover {
-            background: var(--blue-hover);
-        }
-
-        .primary-button:disabled {
-            opacity: 0.65;
-            cursor: not-allowed;
-        }
-
-        .message {
-            padding: 12px 14px;
-            border-radius: 9px;
-            font-size: 13px;
-            line-height: 1.5;
-            margin-bottom: 18px;
-            overflow-wrap: anywhere;
-        }
-
-        .message.error {
-            background: #fef2f2;
-            color: #b91c1c;
-            border: 1px solid #fecaca;
-        }
-
-        .message.success {
-            background: #f0fdf4;
-            color: #15803d;
-            border: 1px solid #bbf7d0;
-        }
-
-        .security {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 7px;
-            color: var(--muted);
-            font-size: 12px;
-            margin-top: 24px;
-        }
-
-        .security svg {
-            width: 16px;
-            height: 16px;
-            color: var(--green);
-        }
-
-        .footer {
-            text-align: center;
-            color: #94a3b8;
-            font-size: 12px;
-            margin-top: 26px;
-        }
-
-        .spinner {
-            width: 18px;
-            height: 18px;
-            border: 2px solid #ffffff50;
-            border-top-color: white;
-            border-radius: 50%;
-            animation: spin 0.7s linear infinite;
-        }
-
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .account-info {
-            padding: 18px;
-            background: #f8fafc;
-            border: 1px solid var(--border);
+            min-height: 400px;
+            z-index: 1;
             border-radius: 12px;
-            margin: 20px 0;
         }
 
-        .account-info small {
-            display: block;
-            color: var(--muted);
-            margin-bottom: 8px;
+        button:disabled {
+            cursor: not-allowed;
+            opacity: .5;
         }
 
-        .account-info strong {
-            color: var(--text);
-            overflow-wrap: anywhere;
-        }
-
-        .vehicle-item {
-            background: #f8fafc;
-            border: 1px solid var(--border);
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 10px;
-        }
-
-        .vehicle-item strong {
-            display: block;
-            color: var(--text);
-            margin-bottom: 6px;
-        }
-
-        .vehicle-item span {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .section-title {
-            color: var(--text);
-            font-size: 15px;
-            margin: 24px 0 12px;
-        }
-
-        .logout-button {
-            background: #dc2626;
-            margin-top: 24px;
-        }
-
-        .logout-button:hover {
-            background: #b91c1c;
-        }
-
-        @media (max-width: 480px) {
-            body {
-                padding: 20px;
-            }
-
-            .card {
-                padding: 25px;
-            }
-
-            .brand h1 {
-                font-size: 25px;
+        @media (max-width: 768px) {
+            #dashboardMap,
+            #liveMap,
+            #historyMap {
+                min-height: 340px;
             }
         }
     </style>
+
+    <script defer
+            src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin="anonymous">
+    </script>
+
+    <script defer src="./app.js"></script>
 </head>
 
 <body>
 
-    <main class="container">
+<!-- =========================================
+     LOGIN SCREEN
+========================================== -->
 
-        <header class="brand">
-            <div class="logo">
-                <svg viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="white"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round">
-                    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/>
-                    <circle cx="12" cy="10" r="3"/>
-                </svg>
-            </div>
+<section id="loginScreen" class="login-screen">
+
+    <div class="login-card">
+
+        <div class="login-brand">
+
+            <div class="brand-logo">ST</div>
 
             <h1>SAGAR TRACK</h1>
-        </header>
 
-        <!-- LOGIN PAGE -->
+        </div>
 
-        <section class="card" id="loginPage">
+        <div class="login-heading">
 
-            <h2>Selamat datang</h2>
+            <h2>Selamat Datang</h2>
 
-            <p class="description">
-                Masuk untuk mengakses kendaraan Anda.
-            </p>
+            <p>Masuk untuk mengakses kendaraan Anda.</p>
 
-            <div id="loginMessage"
-                class="message"
-                role="alert"
-                hidden>
+        </div>
+
+        <form id="loginForm" class="login-form">
+
+            <div class="form-group">
+
+                <label for="username">Username</label>
+
+                <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    placeholder="Masukkan username"
+                    autocomplete="username"
+                    required>
+
             </div>
 
-            <form id="loginForm">
+            <div class="form-group">
 
-                <div class="form-group">
-                    <label for="username">
-                        Username
-                    </label>
+                <label for="password">Password</label>
 
-                    <div class="input-wrapper">
+                <div class="password-wrapper">
 
-                        <svg class="input-icon"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round">
-                            <circle cx="12" cy="8" r="4"/>
-                            <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
-                        </svg>
+                    <input
+                        id="password"
+                        name="password"
+                        type="password"
+                        placeholder="Masukkan password"
+                        autocomplete="current-password"
+                        required>
 
-                        <input
-                            type="text"
-                            id="username"
-                            placeholder="Masukkan username"
-                            autocomplete="username"
-                            maxlength="128"
-                            autocapitalize="none"
-                            spellcheck="false"
-                            required>
-                    </div>
+                    <button
+                        id="togglePassword"
+                        type="button"
+                        class="password-toggle"
+                        aria-label="Tampilkan password"
+                        aria-pressed="false">
+
+                        ◉
+
+                    </button>
+
                 </div>
 
-                <div class="form-group">
+            </div>
 
-                    <label for="password">
-                        Password
-                    </label>
+            <div id="loginMessage"
+                 class="message"
+                 role="alert"
+                 hidden>
+            </div>
 
-                    <div class="input-wrapper">
+            <button
+                id="loginButton"
+                type="submit"
+                class="btn btn-primary login-button">
 
-                        <svg class="input-icon"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.8">
-                            <rect x="4" y="10"
-                                width="16" height="11"
-                                rx="2"/>
-                            <path d="M8 10V6a4 4 0 0 1 8 0v4"/>
-                        </svg>
+                <span id="loginSpinner"
+                      class="spinner"
+                      hidden>
+                </span>
 
-                        <input
-                            type="password"
-                            id="password"
-                            placeholder="Masukkan password"
-                            autocomplete="current-password"
-                            maxlength="128"
-                            required>
+                <span id="loginButtonText">Masuk</span>
 
-                        <button
-                            type="button"
-                            class="toggle-password"
-                            id="togglePassword"
-                            aria-label="Tampilkan password"
-                            aria-pressed="false">
+            </button>
 
-                            <svg id="eyeIcon"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8">
-                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
-                                <circle cx="12" cy="12" r="3"/>
-                            </svg>
+        </form>
 
-                        </button>
+        <div class="login-footer">
+
+            SAGAR TRACK &copy; 2026
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =========================================
+     APPLICATION SHELL
+========================================== -->
+
+<div id="appShell" class="app-shell" hidden>
+
+    <div id="sidebarOverlay"
+         class="sidebar-overlay">
+    </div>
+
+
+    <!-- SIDEBAR -->
+
+    <aside id="sidebar" class="sidebar">
+
+        <div class="sidebar-brand">
+
+            <div class="brand-logo">ST</div>
+
+            <div class="brand-name">
+
+                SAGAR TRACK
+
+            </div>
+
+        </div>
+
+        <div class="sidebar-label">
+
+            MENU UTAMA
+
+        </div>
+
+        <nav class="sidebar-nav">
+
+            <button class="nav-item active"
+                    data-nav="dashboard">
+
+                <span class="nav-icon">▦</span>
+
+                <span>Dashboard</span>
+
+            </button>
+
+            <button class="nav-item"
+                    data-nav="live">
+
+                <span class="nav-icon">◎</span>
+
+                <span>Live Tracking</span>
+
+            </button>
+
+            <button class="nav-item"
+                    data-nav="history">
+
+                <span class="nav-icon">◷</span>
+
+                <span>Riwayat Perjalanan</span>
+
+            </button>
+
+            <button class="nav-item"
+                    data-nav="security">
+
+                <span class="nav-icon">◇</span>
+
+                <span>Keamanan</span>
+
+            </button>
+
+            <button class="nav-item"
+                    data-nav="internet">
+
+                <span class="nav-icon">◉</span>
+
+                <span>Internet &amp; Kuota</span>
+
+            </button>
+
+            <button class="nav-item"
+                    data-nav="notifications">
+
+                <span class="nav-icon">♧</span>
+
+                <span>Notifikasi</span>
+
+                <span id="notificationCount"
+                      class="nav-count">0</span>
+
+            </button>
+
+            <button class="nav-item"
+                    data-nav="settings">
+
+                <span class="nav-icon">⚙</span>
+
+                <span>Pengaturan</span>
+
+            </button>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <div class="sidebar-user">
+
+                <div id="userAvatar"
+                     class="user-avatar">S</div>
+
+                <div>
+
+                    <strong id="sidebarUsername">-</strong>
+
+                    <div class="text-muted">
+
+                        Administrator
+
                     </div>
+
                 </div>
 
-                <button
-                    type="submit"
-                    id="loginButton"
-                    class="primary-button">
+            </div>
 
-                    <span id="loginSpinner"
-                        class="spinner"
-                        hidden>
-                    </span>
+            <button id="logoutButton"
+                    class="btn btn-secondary">
 
-                    <span id="loginButtonText">
-                        Masuk
+                Keluar
+
+            </button>
+
+            <div id="appVersion"
+                 class="sidebar-version">
+
+                Version 1.1.0
+
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+
+        <header class="topbar">
+
+            <div class="topbar-left">
+
+                <button id="mobileMenuButton"
+                        class="icon-button mobile-menu-button"
+                        aria-label="Buka menu"
+                        aria-expanded="false">
+
+                    ☰
+
+                </button>
+
+                <div>
+
+                    <h1 id="topbarTitle">
+
+                        Dashboard
+
+                    </h1>
+
+                    <div id="apiStatus"
+                         class="text-muted">
+
+                        Menghubungkan...
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="topbar-right">
+
+                <div class="header-clock">
+
+                    <strong id="headerClockTime">--:--:--</strong>
+
+                    <small id="headerClockDate">-</small>
+
+                </div>
+
+                <button id="refreshButton"
+                        class="icon-button"
+                        title="Perbarui data">
+
+                    ↻
+
+                </button>
+
+                <button id="themeButton"
+                        class="icon-button"
+                        title="Ubah tema">
+
+                    ☾
+
+                </button>
+
+                <button id="notificationButton"
+                        class="icon-button"
+                        title="Notifikasi">
+
+                    ♧
+
+                    <span id="notificationDot"
+                          class="notification-dot"
+                          hidden>
                     </span>
 
                 </button>
 
-            </form>
+            </div>
 
-            <div class="security">
+        </header>
 
-                <svg viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2">
-                    <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/>
-                    <path d="m9 12 2 2 4-4"/>
-                </svg>
 
-                Secure authentication
+        <!-- GLOBAL VEHICLE SELECTOR -->
+
+        <div class="vehicle-toolbar">
+
+            <div class="vehicle-toolbar-left">
+
+                <label for="vehicleSelector">
+
+                    Kendaraan
+
+                </label>
+
+                <select id="vehicleSelector"
+                        class="form-control">
+
+                    <option value="all">
+
+                        Semua Kendaraan
+
+                    </option>
+
+                </select>
 
             </div>
 
-        </section>
+            <button id="addVehicleButton"
+                    class="btn btn-primary"
+                    disabled>
 
-        <!-- TEMPORARY DASHBOARD -->
+                + Tambah Kendaraan
 
-        <section class="card"
-            id="dashboardPage"
-            hidden>
-
-            <h2>Login berhasil</h2>
-
-            <p class="description">
-                Anda telah terhubung ke SAGAR TRACK.
-            </p>
-
-            <div class="message success">
-                Autentikasi berhasil.
-            </div>
-
-            <div class="account-info">
-                <small>Username</small>
-                <strong id="accountUsername">-</strong>
-            </div>
-
-            <h3 class="section-title">
-                Kendaraan terdaftar
-            </h3>
-
-            <div id="vehicleList">
-                Memuat kendaraan...
-            </div>
-
-            <div id="dashboardMessage"
-                class="message"
-                role="alert"
-                hidden>
-            </div>
-
-            <button
-                id="logoutButton"
-                class="primary-button logout-button">
-                Keluar
             </button>
 
+        </div>
+
+
+        <!-- =====================================
+             01. DASHBOARD
+        ====================================== -->
+
+        <section id="pageDashboard"
+                 class="page"
+                 data-page="dashboard">
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Ringkasan Kendaraan</h2>
+
+                    <p>Pantau seluruh kendaraan Anda.</p>
+
+                </div>
+
+                <small>
+
+                    Pembaruan:
+
+                    <span id="lastRefresh">-</span>
+
+                </small>
+
+            </div>
+
+
+            <!-- SUMMARY CARDS -->
+
+            <div class="summary-grid">
+
+                <article class="card summary-card">
+
+                    <div class="summary-icon blue">▦</div>
+
+                    <div class="summary-label">
+
+                        Total Kendaraan
+
+                    </div>
+
+                    <strong id="summaryTotal"
+                            class="summary-value">0</strong>
+
+                    <small>Terdaftar dalam sistem</small>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <div class="summary-icon green">●</div>
+
+                    <div class="summary-label">
+
+                        Online
+
+                    </div>
+
+                    <strong id="summaryOnline"
+                            class="summary-value">0</strong>
+
+                    <small>GPS terhubung</small>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <div class="summary-icon gray">●</div>
+
+                    <div class="summary-label">
+
+                        Offline
+
+                    </div>
+
+                    <strong id="summaryOffline"
+                            class="summary-value">0</strong>
+
+                    <small id="summaryUnknown">
+
+                        0 belum diketahui
+
+                    </small>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <div class="summary-icon orange">!</div>
+
+                    <div class="summary-label">
+
+                        Peringatan
+
+                    </div>
+
+                    <strong id="summaryAlerts"
+                            class="summary-value">0</strong>
+
+                    <small>Peringatan belum dibaca</small>
+
+                </article>
+
+            </div>
+
+
+            <!-- MAIN DASHBOARD GRID -->
+
+            <div class="dashboard-grid">
+
+                <!-- VEHICLE LIST -->
+
+                <article class="card vehicle-list-card">
+
+                    <div class="card-header">
+
+                        <h3>Daftar Kendaraan</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <input
+                            id="vehicleSearch"
+                            type="search"
+                            class="form-control"
+                            placeholder="Cari kendaraan...">
+
+                        <div id="vehicleList"
+                             class="vehicle-list">
+
+                            Memuat kendaraan...
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+
+                <!-- MAP -->
+
+                <article class="card map-card">
+
+                    <div class="card-header">
+
+                        <div>
+
+                            <h3>Lokasi Kendaraan</h3>
+
+                            <small id="dashboardMapStatus">
+
+                                Memuat lokasi...
+
+                            </small>
+
+                        </div>
+
+                        <button id="dashboardMapCenter"
+                                class="btn btn-secondary btn-sm">
+
+                            Pusatkan
+
+                        </button>
+
+                    </div>
+
+                    <div class="card-body map-body">
+
+                        <div id="dashboardMap"></div>
+
+                    </div>
+
+                </article>
+
+
+                <!-- SELECTED VEHICLE -->
+
+                <article class="card vehicle-detail-card">
+
+                    <div class="card-header">
+
+                        <h3>Detail Kendaraan</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="vehicle-preview">
+
+                            <div class="vehicle-preview-icon">
+
+                                🏍
+
+                            </div>
+
+                            <h2 id="selectedVehicleName">-</h2>
+
+                            <div id="selectedVehiclePlate">-</div>
+
+                            <small id="selectedVehicleModel">-</small>
+
+                        </div>
+
+                        <div class="status-row">
+
+                            <span id="gpsConnectionStatus">-</span>
+
+                            <span id="ignitionStatus">-</span>
+
+                            <span id="movementStatus">-</span>
+
+                        </div>
+
+                        <div class="speed-display">
+
+                            <strong id="vehicleSpeed">-</strong>
+
+                            <span>km/jam</span>
+
+                        </div>
+
+                        <div class="detail-list">
+
+                            <div class="detail-row">
+
+                                <span>Tegangan aki</span>
+
+                                <strong>
+
+                                    <span id="externalVoltage">-</span> V
+
+                                </strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Baterai internal</span>
+
+                                <strong>
+
+                                    <span id="internalBattery">-</span>%
+
+                                </strong>
+
+                            </div>
+
+                            <div class="progress-track">
+
+                                <div id="batteryFill"
+                                     class="progress-fill">
+                                </div>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Pengisian baterai</span>
+
+                                <strong id="batteryCharging">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Sinyal GSM</span>
+
+                                <strong>
+
+                                    <span id="gsmSignal">-</span>%
+
+                                </strong>
+
+                            </div>
+
+                            <div id="signalBars"
+                                 class="signal-bars">
+
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Satelit GPS</span>
+
+                                <strong id="satelliteCount">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>GPS Fix</span>
+
+                                <strong id="gpsFixStatus">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Mileage perangkat</span>
+
+                                <strong id="vehicleMileage">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Status relay</span>
+
+                                <strong id="relayStatus">-</strong>
+
+                            </div>
+
+                        </div>
+
+                        <div class="location-information">
+
+                            <small>Lokasi terakhir</small>
+
+                            <p id="locationAddress">-</p>
+
+                            <small id="locationTimestamp">-</small>
+
+                            <small id="locationAge">-</small>
+
+                        </div>
+
+                        <div id="telemetryFreshness"
+                             class="text-muted">
+
+                            Data belum tersedia
+
+                        </div>
+
+                        <div id="dashboardDataMessage"
+                             class="message warning"
+                             hidden>
+                        </div>
+
+                        <button class="btn btn-primary btn-block"
+                                data-nav="live">
+
+                            Lihat Live Tracking
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+
+            <!-- TRACKING CONTROL AND QUOTA -->
+
+            <div class="grid-2">
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Mode Tracking</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="detail-row">
+
+                            <span>Mode aktif</span>
+
+                            <strong id="activeTrackingMode">-</strong>
+
+                        </div>
+
+                        <div class="tracking-mode-grid">
+
+                            <button class="mode-button"
+                                    data-tracking-mode="auto"
+                                    disabled>
+
+                                <strong>AUTO</strong>
+
+                                <small>Otomatis</small>
+
+                            </button>
+
+                            <button class="mode-button"
+                                    data-tracking-mode="max"
+                                    disabled>
+
+                                <strong>MAX</strong>
+
+                                <small>5 detik*</small>
+
+                            </button>
+
+                            <button class="mode-button"
+                                    data-tracking-mode="medium"
+                                    disabled>
+
+                                <strong>MEDIUM</strong>
+
+                                <small>5 menit</small>
+
+                            </button>
+
+                            <button class="mode-button"
+                                    data-tracking-mode="normal"
+                                    disabled>
+
+                                <strong>NORMAL</strong>
+
+                                <small>10 menit</small>
+
+                            </button>
+
+                        </div>
+
+                        <div class="detail-list">
+
+                            <div class="detail-row">
+
+                                <span>Interval aktual tercatat</span>
+
+                                <strong id="actualTrackingInterval">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Interval target</span>
+
+                                <strong id="desiredTrackingInterval">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Status konfigurasi</span>
+
+                                <strong id="trackingCommandStatus">-</strong>
+
+                            </div>
+
+                        </div>
+
+                        <button id="quickTrackingButton"
+                                class="btn btn-primary btn-block"
+                                disabled>
+
+                            Quick Tracking
+
+                        </button>
+
+                        <small id="quickTrackingStatus"
+                               class="text-muted">
+
+                            Kontrol interval belum aktif
+
+                        </small>
+
+                    </div>
+
+                </article>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Internet &amp; Kuota</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="quota-display">
+
+                            <small>Informasi paket internet</small>
+
+                            <h2>Pemakaian Data GPS</h2>
+
+                            <p class="text-muted">
+
+                                Estimasi penggunaan dan masa aktif paket.
+
+                            </p>
+
+                        </div>
+
+                        <button class="btn btn-secondary btn-block"
+                                data-nav="internet">
+
+                            Lihat Internet &amp; Kuota
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
         </section>
 
-        <footer class="footer">
-            &copy; 2026 SAGAR TRACK
+
+        <!-- =====================================
+             02. LIVE TRACKING
+        ====================================== -->
+
+        <section id="pageLive"
+                 class="page"
+                 data-page="live"
+                 hidden>
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Live Tracking</h2>
+
+                    <p id="liveVehicleName">-</p>
+
+                </div>
+
+                <div id="liveConnectionStatus"
+                     class="status-badge">
+
+                    Memuat...
+
+                </div>
+
+            </div>
+
+            <div class="live-grid">
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Peta Pelacakan</h3>
+
+                        <label class="switch-label">
+
+                            <input id="autoFollow"
+                                   type="checkbox"
+                                   checked>
+
+                            Auto Follow
+
+                        </label>
+
+                    </div>
+
+                    <div class="card-body map-body">
+
+                        <div id="liveMap"></div>
+
+                    </div>
+
+                    <div class="card-footer button-group">
+
+                        <button id="googleMapsButton"
+                                class="btn btn-primary"
+                                disabled>
+
+                            Google Maps
+
+                        </button>
+
+                        <button id="shareLocationButton"
+                                class="btn btn-secondary"
+                                disabled>
+
+                            Bagikan Lokasi
+
+                        </button>
+
+                        <button id="locatePhoneButton"
+                                class="btn btn-secondary">
+
+                            Jarak dari HP
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Informasi GPS</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="speed-display">
+
+                            <strong id="liveSpeed">-</strong>
+
+                            <span>km/jam</span>
+
+                        </div>
+
+                        <div class="detail-list">
+
+                            <div class="detail-row">
+
+                                <span>Arah</span>
+
+                                <strong>
+
+                                    <span id="liveDirection">-</span>°
+
+                                </strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Satelit</span>
+
+                                <strong id="liveSatellites">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Tegangan aki</span>
+
+                                <strong>
+
+                                    <span id="liveVoltage">-</span> V
+
+                                </strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Baterai internal</span>
+
+                                <strong>
+
+                                    <span id="liveBattery">-</span>%
+
+                                </strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Jarak garis lurus</span>
+
+                                <strong id="phoneDistance">-</strong>
+
+                            </div>
+
+                        </div>
+
+                        <div class="location-information">
+
+                            <small>Koordinat terakhir</small>
+
+                            <p id="liveCoordinates">-</p>
+
+                            <small id="liveLastUpdate">-</small>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             03. RIWAYAT PERJALANAN
+        ====================================== -->
+
+        <section id="pageHistory"
+                 class="page"
+                 data-page="history"
+                 hidden>
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Riwayat Perjalanan</h2>
+
+                    <p>Lihat kembali rekaman lokasi kendaraan.</p>
+
+                </div>
+
+            </div>
+
+            <article class="card">
+
+                <div class="card-header">
+
+                    <h3>Filter Perjalanan</h3>
+
+                </div>
+
+                <div class="card-body">
+
+                    <form id="historyFilterForm"
+                          class="filter-form">
+
+                        <div class="form-group">
+
+                            <label for="historyFrom">
+
+                                Mulai (WIB)
+
+                            </label>
+
+                            <input id="historyFrom"
+                                   type="datetime-local"
+                                   class="form-control"
+                                   required>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label for="historyTo">
+
+                                Sampai (WIB)
+
+                            </label>
+
+                            <input id="historyTo"
+                                   type="datetime-local"
+                                   class="form-control"
+                                   required>
+
+                        </div>
+
+                        <button id="historySearchButton"
+                                class="btn btn-primary"
+                                type="submit">
+
+                            Tampilkan Riwayat
+
+                        </button>
+
+                    </form>
+
+                    <div id="historyMessage"
+                         class="message"
+                         hidden>
+                    </div>
+
+                </div>
+
+            </article>
+
+            <div class="summary-grid">
+
+                <article class="card summary-card">
+
+                    <small>Estimasi Jarak</small>
+
+                    <strong id="historyDistance"
+                            class="summary-value">-</strong>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <small>Rentang Perjalanan</small>
+
+                    <strong id="historyDuration"
+                            class="summary-value">-</strong>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <small>Kecepatan Maksimum</small>
+
+                    <strong id="historyMaxSpeed"
+                            class="summary-value">-</strong>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <small>Rata-rata Sampel Kecepatan</small>
+
+                    <strong id="historyAvgSpeed"
+                            class="summary-value">-</strong>
+
+                </article>
+
+            </div>
+
+            <article class="card">
+
+                <div class="card-header">
+
+                    <h3>Rute Perjalanan</h3>
+
+                    <small>
+
+                        <span id="historyPointCount">0</span>
+
+                        titik GPS
+
+                    </small>
+
+                </div>
+
+                <div class="card-body map-body">
+
+                    <div id="historyMap"></div>
+
+                </div>
+
+                <div class="card-footer">
+
+                    <div class="playback-controls">
+
+                        <button id="playbackPlay"
+                                class="btn btn-primary">
+
+                            ▶ Play
+
+                        </button>
+
+                        <button id="playbackPause"
+                                class="btn btn-secondary">
+
+                            Ⅱ Pause
+
+                        </button>
+
+                        <button id="playbackStop"
+                                class="btn btn-secondary">
+
+                            ■ Stop
+
+                        </button>
+
+                        <select id="playbackSpeed"
+                                class="form-control">
+
+                            <option value="0.5">0.5x</option>
+                            <option value="1" selected>1x</option>
+                            <option value="2">2x</option>
+                            <option value="5">5x</option>
+                            <option value="10">10x</option>
+
+                        </select>
+
+                    </div>
+
+                    <input id="playbackSlider"
+                           class="playback-slider"
+                           type="range"
+                           min="0"
+                           max="0"
+                           value="0">
+
+                    <div class="detail-row">
+
+                        <span id="playbackTime">-</span>
+
+                        <strong id="playbackProgress">-</strong>
+
+                    </div>
+
+                    <div class="detail-row">
+
+                        <span id="playbackStatus">Berhenti</span>
+
+                        <strong id="playbackSpeedValue">-</strong>
+
+                    </div>
+
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- =====================================
+             04. KEAMANAN
+        ====================================== -->
+
+        <section id="pageSecurity"
+                 class="page"
+                 data-page="security"
+                 hidden>
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Keamanan Kendaraan</h2>
+
+                    <p>Kontrol manual dan pemantauan keamanan.</p>
+
+                </div>
+
+            </div>
+
+            <div class="grid-2">
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Kontrol Relay Manual</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="relay-display">
+
+                            <div class="relay-icon">◇</div>
+
+                            <h2 id="securityRelayStatus">-</h2>
+
+                            <small>Mode kontrol manual</small>
+
+                        </div>
+
+                        <div class="button-group">
+
+                            <button id="relayLockButton"
+                                    class="btn btn-danger"
+                                    disabled>
+
+                                Kunci Starter
+
+                            </button>
+
+                            <button id="relayUnlockButton"
+                                    class="btn btn-success"
+                                    disabled>
+
+                                Buka Starter
+
+                            </button>
+
+                        </div>
+
+                        <div class="message warning">
+
+                            Kontrol relay belum diaktifkan.
+                            Pengujian keamanan perangkat diperlukan.
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Anti-Tamper</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="detail-list">
+
+                            <div class="detail-row">
+
+                                <span>Alarm daya</span>
+
+                                <strong id="securityPowerAlarm">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Tegangan aki terakhir</span>
+
+                                <strong id="securityExternalVoltage">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Baterai internal</span>
+
+                                <strong id="securityBatteryLevel">-</strong>
+
+                            </div>
+
+                        </div>
+
+                        <div class="message info">
+
+                            Alarm otomatis dan pencatatan
+                            pemutusan daya masih dalam pengembangan.
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+            <article class="card">
+
+                <div class="card-header">
+
+                    <h3>Geofence</h3>
+
+                    <button id="addGeofenceButton"
+                            class="btn btn-primary btn-sm"
+                            disabled>
+
+                        + Tambah Zona
+
+                    </button>
+
+                </div>
+
+                <div class="card-body">
+
+                    <div class="empty-state">
+
+                        <strong>Pengelolaan zona keamanan</strong>
+
+                        <p>Fitur belum diaktifkan.</p>
+
+                    </div>
+
+                </div>
+
+            </article>
+
+            <div class="grid-2">
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Riwayat Keamanan</h3>
+
+                    </div>
+
+                    <div id="securityEventList"
+                         class="card-body event-list">
+
+                        Memuat data...
+
+                    </div>
+
+                </article>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Riwayat Kontrol Relay</h3>
+
+                    </div>
+
+                    <div id="relayLogList"
+                         class="card-body event-list">
+
+                        Memuat data...
+
+                    </div>
+
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             05. INTERNET DAN KUOTA
+        ====================================== -->
+
+        <section id="pageInternet"
+                 class="page"
+                 data-page="internet"
+                 hidden>
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Internet &amp; Kuota</h2>
+
+                    <p>Pantau kartu SIM dan paket data GPS.</p>
+
+                </div>
+
+            </div>
+
+            <div class="grid-2">
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Informasi Kartu SIM</h3>
+
+                    </div>
+
+                    <div class="card-body detail-list">
+
+                        <div class="detail-row">
+
+                            <span>Operator</span>
+
+                            <strong id="simOperator">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Nomor kartu</span>
+
+                            <strong id="simPhoneNumber">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>ICCID</span>
+
+                            <strong id="simIccid">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Masa aktif SIM</span>
+
+                            <strong id="simActiveUntil">-</strong>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Sisa Kuota</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="quota-display">
+
+                            <strong id="remainingQuota"
+                                    class="quota-value">-</strong>
+
+                            <span>MB</span>
+
+                        </div>
+
+                        <p id="quotaDataSource"
+                           class="text-muted">
+
+                            Belum tersedia
+
+                        </p>
+
+                        <button id="adjustQuotaButton"
+                                class="btn btn-secondary"
+                                disabled>
+
+                            Koreksi Sisa Kuota
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+            <div class="grid-3">
+
+                <article class="card summary-card">
+
+                    <small>Pemakaian Hari Ini</small>
+
+                    <strong id="dataUsageToday"
+                            class="summary-value">-</strong>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <small>Pemakaian Minggu Ini</small>
+
+                    <strong id="dataUsageWeek"
+                            class="summary-value">-</strong>
+
+                </article>
+
+                <article class="card summary-card">
+
+                    <small>Pemakaian Bulan Ini</small>
+
+                    <strong id="dataUsageMonth"
+                            class="summary-value">-</strong>
+
+                </article>
+
+            </div>
+
+            <article class="card">
+
+                <div class="card-header">
+
+                    <h3>Daftar Paket Internet</h3>
+
+                    <button id="addPackageButton"
+                            class="btn btn-primary"
+                            disabled>
+
+                        + Tambah Paket
+
+                    </button>
+
+                </div>
+
+                <div id="packageList"
+                     class="card-body package-list">
+
+                    Memuat paket...
+
+                </div>
+
+            </article>
+
+            <div class="message info">
+
+                Pemakaian data pada SAGAR TRACK nantinya
+                merupakan estimasi dan bukan saldo resmi
+                dari operator seluler.
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             06. NOTIFIKASI
+        ====================================== -->
+
+        <section id="pageNotifications"
+                 class="page"
+                 data-page="notifications"
+                 hidden>
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Notifikasi</h2>
+
+                    <p>Informasi aktivitas dan peringatan kendaraan.</p>
+
+                </div>
+
+            </div>
+
+            <article class="card">
+
+                <div class="card-header">
+
+                    <h3>Pemberitahuan Terbaru</h3>
+
+                </div>
+
+                <div id="notificationList"
+                     class="card-body notification-list">
+
+                    Memuat notifikasi...
+
+                </div>
+
+            </article>
+
+            <article class="card">
+
+                <div class="card-header">
+
+                    <h3>Telegram</h3>
+
+                </div>
+
+                <div class="card-body">
+
+                    <p>
+
+                        Terima pemberitahuan keamanan
+                        kendaraan melalui Telegram.
+
+                    </p>
+
+                    <button id="connectTelegramButton"
+                            class="btn btn-primary"
+                            disabled>
+
+                        Hubungkan Telegram
+
+                    </button>
+
+                    <small class="text-muted">
+
+                        Integrasi belum diaktifkan.
+
+                    </small>
+
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- =====================================
+             07. PENGATURAN
+        ====================================== -->
+
+        <section id="pageSettings"
+                 class="page"
+                 data-page="settings"
+                 hidden>
+
+            <div class="page-heading">
+
+                <div>
+
+                    <h2>Pengaturan</h2>
+
+                    <p>Kelola akun, kendaraan dan perangkat GPS.</p>
+
+                </div>
+
+            </div>
+
+            <div class="settings-tabs">
+
+                <button class="tab-button active"
+                        data-settings-tab="general">
+
+                    Umum
+
+                </button>
+
+                <button class="tab-button"
+                        data-settings-tab="vehicles">
+
+                    Kendaraan
+
+                </button>
+
+                <button class="tab-button"
+                        data-settings-tab="device">
+
+                    Perangkat GPS
+
+                </button>
+
+                <button class="tab-button"
+                        data-settings-tab="power">
+
+                    Power Management
+
+                </button>
+
+                <button class="tab-button"
+                        data-settings-tab="alerts">
+
+                    Notifikasi
+
+                </button>
+
+                <button class="tab-button"
+                        data-settings-tab="account">
+
+                    Akun &amp; Keamanan
+
+                </button>
+
+            </div>
+
+
+            <!-- GENERAL SETTINGS -->
+
+            <div data-settings-panel="general">
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Pengaturan Umum</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="form-group">
+
+                            <label for="themeSelect">
+
+                                Tema Website
+
+                            </label>
+
+                            <select id="themeSelect"
+                                    class="form-control">
+
+                                <option value="system">
+
+                                    Ikuti Sistem
+
+                                </option>
+
+                                <option value="light">
+
+                                    Light Mode
+
+                                </option>
+
+                                <option value="dark">
+
+                                    Dark Mode
+
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="detail-list">
+
+                            <div class="detail-row">
+
+                                <span>Nama aplikasi</span>
+
+                                <strong>SAGAR TRACK</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Zona waktu</span>
+
+                                <strong id="accountTimezone">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Refresh dashboard</span>
+
+                                <strong id="refreshIntervalLabel">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Versi aplikasi</span>
+
+                                <strong id="settingsAppVersion">-</strong>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+
+            <!-- VEHICLE SETTINGS -->
+
+            <div data-settings-panel="vehicles" hidden>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Kelola Kendaraan</h3>
+
+                    </div>
+
+                    <div id="vehicleManagementList"
+                         class="card-body">
+
+                        Memuat kendaraan...
+
+                    </div>
+
+                    <div class="card-footer button-group">
+
+                        <button id="editVehicleButton"
+                                class="btn btn-primary"
+                                disabled>
+
+                            Edit Kendaraan
+
+                        </button>
+
+                        <button id="deleteVehicleButton"
+                                class="btn btn-danger"
+                                disabled>
+
+                            Hapus Kendaraan
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+
+            <!-- DEVICE SETTINGS -->
+
+            <div data-settings-panel="device" hidden>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Informasi Perangkat GPS</h3>
+
+                    </div>
+
+                    <div class="card-body detail-list">
+
+                        <div class="detail-row">
+
+                            <span>Kendaraan</span>
+
+                            <strong id="settingsVehicleName">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Flespi Device ID</span>
+
+                            <strong id="settingsDeviceId">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>IMEI</span>
+
+                            <strong id="settingsImei">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Model GPS</span>
+
+                            <strong id="settingsDeviceModel">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Firmware</span>
+
+                            <strong id="settingsFirmware">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Server Host</span>
+
+                            <strong id="settingsServerHost">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>Server Port</span>
+
+                            <strong id="settingsServerPort">-</strong>
+
+                        </div>
+
+                        <div class="detail-row">
+
+                            <span>APN</span>
+
+                            <strong id="settingsApn">-</strong>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+
+            <!-- POWER MANAGEMENT -->
+
+            <div data-settings-panel="power" hidden>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Power Management</h3>
+
+                        <label class="switch-label">
+
+                            <input id="autoPowerManagement"
+                                   type="checkbox"
+                                   disabled>
+
+                            Auto
+
+                        </label>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="message info">
+
+                            Konfigurasi tersimpan dalam database.
+                            Otomasi pengiriman perintah ke GPS
+                            belum diaktifkan.
+
+                        </div>
+
+                        <h3>Kontak ON / OFF</h3>
+
+                        <div class="settings-form-grid">
+
+                            <div class="form-group">
+
+                                <label for="ignitionOnDelay">
+
+                                    Delay kontak ON (detik)
+
+                                </label>
+
+                                <input id="ignitionOnDelay"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="ignitionOnInterval">
+
+                                    Interval kontak ON (detik)
+
+                                </label>
+
+                                <input id="ignitionOnInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="ignitionOffDelay">
+
+                                    Delay kontak OFF (detik)
+
+                                </label>
+
+                                <input id="ignitionOffDelay"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="ignitionOffInterval">
+
+                                    Interval kontak OFF (detik)
+
+                                </label>
+
+                                <input id="ignitionOffInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                        </div>
+
+                        <h3>Interval Saat Parkir</h3>
+
+                        <div class="settings-form-grid">
+
+                            <div class="form-group">
+
+                                <label for="park10Interval">
+
+                                    Parkir 10 menit (detik)
+
+                                </label>
+
+                                <input id="park10Interval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="park30Interval">
+
+                                    Parkir 30 menit (detik)
+
+                                </label>
+
+                                <input id="park30Interval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="park1HourInterval">
+
+                                    Parkir 1 jam (detik)
+
+                                </label>
+
+                                <input id="park1HourInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="park2HourInterval">
+
+                                    Parkir 2 jam (detik)
+
+                                </label>
+
+                                <input id="park2HourInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                        </div>
+
+                        <h3>Kondisi Khusus</h3>
+
+                        <div class="settings-form-grid">
+
+                            <div class="form-group">
+
+                                <label for="lowVoltageInterval">
+
+                                    Aki lemah (detik)
+
+                                </label>
+
+                                <input id="lowVoltageInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="suspiciousMotionInterval">
+
+                                    Gerakan mencurigakan (detik)
+
+                                </label>
+
+                                <input id="suspiciousMotionInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="powerCutInterval">
+
+                                    Daya terputus (detik)
+
+                                </label>
+
+                                <input id="powerCutInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="criticalBatteryInterval">
+
+                                    Baterai kritis (detik)
+
+                                </label>
+
+                                <input id="criticalBatteryInterval"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                        </div>
+
+                        <h3>Ambang Tegangan dan Baterai</h3>
+
+                        <div class="settings-form-grid">
+
+                            <div class="form-group">
+
+                                <label for="lowVoltageThreshold">
+
+                                    Tegangan aki rendah (V)
+
+                                </label>
+
+                                <input id="lowVoltageThreshold"
+                                       type="number"
+                                       step="0.1"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="criticalVoltageThreshold">
+
+                                    Tegangan aki kritis (V)
+
+                                </label>
+
+                                <input id="criticalVoltageThreshold"
+                                       type="number"
+                                       step="0.1"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="lowBatteryPercent">
+
+                                    Baterai internal rendah (%)
+
+                                </label>
+
+                                <input id="lowBatteryPercent"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="criticalBatteryPercent">
+
+                                    Baterai internal kritis (%)
+
+                                </label>
+
+                                <input id="criticalBatteryPercent"
+                                       type="number"
+                                       disabled>
+
+                            </div>
+
+                        </div>
+
+                        <button id="savePowerSettingsButton"
+                                class="btn btn-primary"
+                                disabled>
+
+                            Simpan Pengaturan
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+
+            <!-- NOTIFICATION SETTINGS -->
+
+            <div data-settings-panel="alerts" hidden>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Pengaturan Notifikasi</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <p>
+
+                            Pengaturan berikut belum dapat diubah.
+
+                        </p>
+
+                        <div class="detail-list">
+
+                            <label class="detail-row">
+
+                                <span>Kontak ON / OFF</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>GPS Online / Offline</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Gerakan mencurigakan</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Getaran kendaraan</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Geofence</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Pemutusan daya GPS</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Tegangan aki rendah</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Baterai internal rendah</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Batas kecepatan</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Kontrol relay</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Kuota internet rendah</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                            <label class="detail-row">
+
+                                <span>Masa aktif paket internet</span>
+
+                                <input type="checkbox" disabled>
+
+                            </label>
+
+                        </div>
+
+                        <button id="saveNotificationSettingsButton"
+                                class="btn btn-primary"
+                                disabled>
+
+                            Simpan Pengaturan
+
+                        </button>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+
+            <!-- ACCOUNT SETTINGS -->
+
+            <div data-settings-panel="account" hidden>
+
+                <article class="card">
+
+                    <div class="card-header">
+
+                        <h3>Informasi Akun</h3>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="detail-list">
+
+                            <div class="detail-row">
+
+                                <span>Username</span>
+
+                                <strong id="accountUsername">-</strong>
+
+                            </div>
+
+                            <div class="detail-row">
+
+                                <span>Email</span>
+
+                                <strong id="accountEmail">-</strong>
+
+                            </div>
+
+                        </div>
+
+                        <div class="button-group">
+
+                            <button id="changePasswordButton"
+                                    class="btn btn-secondary"
+                                    disabled>
+
+                                Ubah Password
+
+                            </button>
+
+                            <button id="changeRelayPinButton"
+                                    class="btn btn-secondary"
+                                    disabled>
+
+                                Atur PIN Relay
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- APPLICATION FOOTER -->
+
+        <footer class="app-footer">
+
+            <span>SAGAR TRACK &copy; 2026</span>
+
+            <span>Personal Vehicle Tracking System</span>
+
         </footer>
 
     </main>
 
-    <script>
 
-        // ==========================================
-        // SAGAR TRACK
-        // FRONTEND VERSION 1.0.0
-        // ==========================================
+    <!-- MOBILE BOTTOM NAVIGATION -->
 
-        const API_BASE =
-            "https://track-api.jacksastrawansaragih.workers.dev";
+    <nav class="mobile-nav">
 
-        const SESSION_KEY = "sagar_track_session";
+        <button class="mobile-nav-item active"
+                data-nav="dashboard">
 
-        const $ = id =>
-            document.getElementById(id);
+            <span>▦</span>
 
-        let sessionToken = null;
+            <small>Home</small>
 
-        // ==========================================
-        // SESSION MANAGEMENT
-        // ==========================================
+        </button>
 
-        function saveSession(token) {
-            sessionToken = token;
+        <button class="mobile-nav-item"
+                data-nav="live">
 
-            try {
-                sessionStorage.setItem(
-                    SESSION_KEY,
-                    token
-                );
-            } catch {
-                // Session remains available in memory.
-            }
-        }
+            <span>◎</span>
 
-        function getSession() {
-            if (sessionToken) {
-                return sessionToken;
-            }
+            <small>Tracking</small>
 
-            try {
-                return sessionStorage.getItem(
-                    SESSION_KEY
-                );
-            } catch {
-                return null;
-            }
-        }
+        </button>
 
-        function clearSession() {
-            sessionToken = null;
+        <button class="mobile-nav-item"
+                data-nav="history">
 
-            try {
-                sessionStorage.removeItem(
-                    SESSION_KEY
-                );
-            } catch {
-                // Session memory has been cleared.
-            }
-        }
+            <span>◷</span>
 
-        // ==========================================
-        // API CONNECTION
-        // ==========================================
+            <small>Riwayat</small>
 
-        async function api(
-            path,
-            options = {},
-            authenticated = true
-        ) {
-            const headers = {
-                "Accept": "application/json"
-            };
+        </button>
 
-            if (options.body !== undefined) {
-                headers["Content-Type"] =
-                    "application/json";
-            }
+        <button class="mobile-nav-item"
+                data-nav="security">
 
-            if (authenticated) {
-                const token = getSession();
+            <span>◇</span>
 
-                if (!token) {
-                    const error = new Error(
-                        "Sesi login tidak tersedia."
-                    );
+            <small>Keamanan</small>
 
-                    error.status = 401;
-                    throw error;
-                }
+        </button>
 
-                headers.Authorization =
-                    `Bearer ${token}`;
-            }
+        <button class="mobile-nav-item"
+                data-nav="settings">
 
-            const controller =
-                new AbortController();
+            <span>⚙</span>
 
-            const timeout = setTimeout(
-                () => controller.abort(),
-                30000
-            );
+            <small>Setting</small>
 
-            try {
-                const response = await fetch(
-                    `${API_BASE}${path}`,
-                    {
-                        method: options.method || "GET",
+        </button>
 
-                        headers,
+    </nav>
 
-                        body: options.body !== undefined
-                            ? JSON.stringify(options.body)
-                            : undefined,
+</div>
 
-                        signal: controller.signal,
 
-                        cache: "no-store",
+<!-- TOAST NOTIFICATIONS -->
 
-                        credentials: "omit"
-                    }
-                );
+<div id="toastContainer"
+     class="toast-container"
+     aria-live="polite">
+</div>
 
-                const data = await response.json()
-                    .catch(() => ({}));
+<noscript>
 
-                if (!response.ok ||
-                    data.success === false) {
+    SAGAR TRACK membutuhkan JavaScript
+    untuk dapat digunakan.
 
-                    const error = new Error(
-                        data.error ||
-                        "Permintaan gagal."
-                    );
-
-                    error.status = response.status;
-
-                    throw error;
-                }
-
-                return data;
-
-            } finally {
-                clearTimeout(timeout);
-            }
-        }
-
-        // ==========================================
-        // MESSAGE HANDLER
-        // ==========================================
-
-        function showMessage(
-            elementId,
-            message,
-            type = "error"
-        ) {
-            const element = $(elementId);
-
-            element.textContent = message;
-
-            element.className =
-                `message ${type}`;
-
-            element.hidden = false;
-        }
-
-        function hideMessage(elementId) {
-            $(elementId).hidden = true;
-            $(elementId).textContent = "";
-        }
-
-        function friendlyError(error) {
-            if (error.status === 401) {
-                return "Username atau password salah, atau sesi telah berakhir.";
-            }
-
-            if (error.status === 429) {
-                return "Terlalu banyak percobaan login. Silakan tunggu 15 menit.";
-            }
-
-            if (error.status === 403) {
-                return "Akses website ditolak oleh server.";
-            }
-
-            if (error.name === "AbortError") {
-                return "Server terlalu lama merespons. Silakan coba kembali.";
-            }
-
-            if (error instanceof TypeError) {
-                return "Tidak dapat terhubung ke server. Periksa internet atau konfigurasi CORS.";
-            }
-
-            if (error.status >= 500) {
-                return "Server sedang mengalami gangguan.";
-            }
-
-            return error.message ||
-                "Terjadi kesalahan.";
-        }
-
-        // ==========================================
-        // SHOW / HIDE PASSWORD
-        // ==========================================
-
-        $("togglePassword").addEventListener(
-            "click",
-            () => {
-                const input = $("password");
-
-                const visible =
-                    input.type === "password";
-
-                input.type = visible
-                    ? "text"
-                    : "password";
-
-                $("togglePassword").setAttribute(
-                    "aria-label",
-                    visible
-                        ? "Sembunyikan password"
-                        : "Tampilkan password"
-                );
-
-                $("togglePassword").setAttribute(
-                    "aria-pressed",
-                    String(visible)
-                );
-
-                $("eyeIcon").style.opacity =
-                    visible ? "0.45" : "1";
-            }
-        );
-
-        // ==========================================
-        // PAGE HANDLER
-        // ==========================================
-
-        function showLogin() {
-            $("dashboardPage").hidden = true;
-            $("loginPage").hidden = false;
-
-            $("password").value = "";
-            $("password").type = "password";
-
-            $("togglePassword").setAttribute(
-                "aria-pressed",
-                "false"
-            );
-
-            $("togglePassword").setAttribute(
-                "aria-label",
-                "Tampilkan password"
-            );
-
-            $("eyeIcon").style.opacity = "1";
-
-            $("accountUsername").textContent = "-";
-            $("vehicleList").replaceChildren();
-
-            hideMessage("dashboardMessage");
-        }
-
-        async function showDashboard(user) {
-            $("loginPage").hidden = true;
-            $("dashboardPage").hidden = false;
-
-            $("accountUsername").textContent =
-                user.username || "SAGAR";
-
-            hideMessage("dashboardMessage");
-
-            await loadVehicles();
-        }
-
-        // ==========================================
-        // LOAD VEHICLES
-        // ==========================================
-
-        async function loadVehicles() {
-            const container = $("vehicleList");
-
-            container.textContent =
-                "Memuat kendaraan...";
-
-            try {
-                const data = await api(
-                    "/api/vehicles"
-                );
-
-                const vehicles =
-                    Array.isArray(data.vehicles)
-                        ? data.vehicles
-                        : [];
-
-                container.replaceChildren();
-
-                if (!vehicles.length) {
-                    container.textContent =
-                        "Belum ada kendaraan terdaftar.";
-
-                    return;
-                }
-
-                vehicles.forEach(vehicle => {
-
-                    const item =
-                        document.createElement("div");
-
-                    item.className = "vehicle-item";
-
-                    const name =
-                        document.createElement("strong");
-
-                    name.textContent =
-                        vehicle.name || "Kendaraan";
-
-                    const detail =
-                        document.createElement("span");
-
-                    detail.textContent = [
-                        vehicle.brand,
-                        vehicle.model,
-                        vehicle.plate_number,
-                        vehicle.operator
-                    ].filter(Boolean).join(" · ");
-
-                    item.append(name, detail);
-
-                    container.appendChild(item);
-                });
-
-            } catch (error) {
-
-                if (error.status === 401) {
-                    clearSession();
-                    showLogin();
-
-                    showMessage(
-                        "loginMessage",
-                        "Sesi berakhir. Silakan login kembali."
-                    );
-
-                    return;
-                }
-
-                container.textContent =
-                    "Data kendaraan belum dapat dimuat.";
-
-                showMessage(
-                    "dashboardMessage",
-                    friendlyError(error)
-                );
-            }
-        }
-
-        // ==========================================
-        // LOGIN
-        // ==========================================
-
-        $("loginForm").addEventListener(
-            "submit",
-            async event => {
-
-                event.preventDefault();
-
-                hideMessage("loginMessage");
-
-                const username =
-                    $("username").value.trim();
-
-                const password =
-                    $("password").value;
-
-                if (!username || !password) {
-                    showMessage(
-                        "loginMessage",
-                        "Username dan password wajib diisi."
-                    );
-
-                    return;
-                }
-
-                $("loginButton").disabled = true;
-
-                $("loginSpinner").hidden = false;
-
-                $("loginButtonText").textContent =
-                    "Sedang masuk...";
-
-                try {
-                    const data = await api(
-                        "/api/auth/login",
-                        {
-                            method: "POST",
-
-                            body: {
-                                username,
-                                password,
-                                device_name: "SAGAR TRACK Web"
-                            }
-                        },
-                        false
-                    );
-
-                    if (
-                        typeof data.token !== "string" ||
-                        !/^[a-f0-9]{64}$/.test(data.token)
-                    ) {
-                        throw new Error(
-                            "Token sesi tidak valid."
-                        );
-                    }
-
-                    saveSession(data.token);
-
-                    $("password").value = "";
-
-                    await showDashboard(
-                        data.user || {}
-                    );
-
-                } catch (error) {
-
-                    showMessage(
-                        "loginMessage",
-                        friendlyError(error)
-                    );
-
-                } finally {
-
-                    $("loginButton").disabled = false;
-
-                    $("loginSpinner").hidden = true;
-
-                    $("loginButtonText").textContent =
-                        "Masuk";
-                }
-            }
-        );
-
-        // ==========================================
-        // LOGOUT
-        // ==========================================
-
-        $("logoutButton").addEventListener(
-            "click",
-            async () => {
-
-                $("logoutButton").disabled = true;
-
-                $("logoutButton").textContent =
-                    "Sedang keluar...";
-
-                hideMessage("dashboardMessage");
-
-                try {
-
-                    await api(
-                        "/api/auth/logout",
-                        {
-                            method: "POST"
-                        }
-                    );
-
-                    clearSession();
-
-                    showLogin();
-
-                    showMessage(
-                        "loginMessage",
-                        "Anda berhasil keluar.",
-                        "success"
-                    );
-
-                } catch (error) {
-
-                    if (error.status === 401) {
-
-                        clearSession();
-                        showLogin();
-
-                        showMessage(
-                            "loginMessage",
-                            "Sesi telah berakhir.",
-                            "success"
-                        );
-
-                    } else {
-
-                        showMessage(
-                            "dashboardMessage",
-                            "Logout belum berhasil. " +
-                            friendlyError(error)
-                        );
-                    }
-
-                } finally {
-
-                    $("logoutButton").disabled = false;
-
-                    $("logoutButton").textContent =
-                        "Keluar";
-                }
-            }
-        );
-
-        // ==========================================
-        // RESTORE SESSION
-        // ==========================================
-
-        async function initialize() {
-
-            $("loginButton").disabled = true;
-
-            const token = getSession();
-
-            if (!token) {
-                showLogin();
-                $("loginButton").disabled = false;
-                return;
-            }
-
-            try {
-
-                const data = await api(
-                    "/api/auth/me"
-                );
-
-                await showDashboard(
-                    data.user || {}
-                );
-
-            } catch (error) {
-
-                if (error.status === 401) {
-                    clearSession();
-                }
-
-                showLogin();
-
-                showMessage(
-                    "loginMessage",
-                    friendlyError(error)
-                );
-
-            } finally {
-
-                $("loginButton").disabled = false;
-            }
-        }
-
-        initialize();
-
-    </script>
+</noscript>
 
 </body>
 </html>
