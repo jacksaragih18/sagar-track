@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.1.0
+   VERSION 1.3.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.2.0",
+    VERSION: "1.3.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -448,46 +448,49 @@ function onOff(value) {
    04. SESSION MANAGEMENT
    ===================================================== */
 
-function saveSession(token) {
+const persistentKey = CONFIG.SESSION_KEY + "_remembered";
+let isRemembered = false;
+function saveSession(token, remember) {
     STATE.token = token;
-
-    try {
-        sessionStorage.setItem(
-            CONFIG.SESSION_KEY,
-            token
-        );
-    } catch {
-        // Session remains available in memory.
+    isRemembered = false;
+    try { sessionStorage.removeItem(CONFIG.SESSION_KEY); } catch {}
+    if (remember) {
+        try {
+            localStorage.setItem(persistentKey, token);
+            isRemembered = true;
+            return;
+        } catch {
+            toast("Penyimpanan diblokir", "Sesi hanya tersedia di tab ini.", "error");
+        }
     }
+    try { sessionStorage.setItem(CONFIG.SESSION_KEY,token); } catch {}
 }
-
 function getSession() {
-    if (STATE.token) {
-        return STATE.token;
-    }
-
+    if (STATE.token) return STATE.token;
+    let token;
+    try { token = sessionStorage.getItem(CONFIG.SESSION_KEY); } catch {}
+    if (token) { isRemembered = false; return token; }
     try {
-        return sessionStorage.getItem(
-            CONFIG.SESSION_KEY
-        );
-    } catch {
-        return null;
-    }
+        token = localStorage.getItem(persistentKey);
+        isRemembered = !!token;
+        return token;
+    } catch { return null; }
 }
-
 function clearSession() {
+    const old = STATE.token || getSession();
     STATE.token = null;
-
+    isRemembered = false;
+    try { sessionStorage.removeItem(CONFIG.SESSION_KEY); } catch {}
     try {
-        sessionStorage.removeItem(
-            CONFIG.SESSION_KEY
-        );
-    } catch {
-        // Session memory has been cleared.
-    }
+        if (localStorage.getItem(persistentKey) === old) localStorage.removeItem(persistentKey);
+    } catch {}
 }
-
 function resetPrivateState() {
+    sessionLoad++;
+    $("securityDialog").close();
+    $("securityForm").reset();
+    $("sessionList").replaceChildren();
+    switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
 
@@ -1027,8 +1030,8 @@ async function login(event) {
                     username,
                     password,
 
-                    device_name:
-                        "SAGAR TRACK Web"
+                    device_name: deviceLabel(),
+                    remember_me: $("rememberDevice").checked
                 }
             },
             false
@@ -1045,7 +1048,8 @@ async function login(event) {
 
         resetPrivateState();
 
-        saveSession(data.token);
+        saveSession(data.token, data.persistent===true && $("rememberDevice").checked);
+        $("rememberDevice").checked=false;
 
         STATE.user = data.user || {};
 
@@ -4331,6 +4335,7 @@ function renderAccountSettings() {
 }
 
 function switchSettingsTab(tab) {
+    if (tab==="account" && STATE.user) listSessions();
     $$("[data-settings-tab]").forEach(
         button => {
             button.classList.toggle(
@@ -4638,7 +4643,6 @@ function disablePendingControls() {
         "adjustQuotaButton",
 
         "connectTelegramButton",
-        "changePasswordButton",
         "changeRelayPinButton"
     ].forEach(
         id => setDisabled(id, true)
@@ -4895,6 +4899,153 @@ function bindEvents() {
    35. INITIALIZATION
    ===================================================== */
 
+function deviceLabel(ua = navigator.userAgent) {
+    const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iOS" :
+        /Windows/i.test(ua) ? "Windows" : /Mac/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "Perangkat";
+    const name = /Edg/i.test(ua) ? "Edge" : /SamsungBrowser/i.test(ua) ? "Samsung Internet" :
+        /Firefox|FxiOS/i.test(ua) ? "Firefox" : /Chrome|CriOS/i.test(ua) ? "Chrome" :
+        /Safari/i.test(ua) ? "Safari" : "Browser";
+    return os + " · " + name;
+}
+const authPost = (path,body={}) => api("/api/auth/"+path,{method:"POST",body});
+let sessionLoad = 0;
+function endLogin(message) {
+    clearSession();
+    resetPrivateState();
+    showLogin();
+    showMessage("loginMessage",message,"success");
+}
+async function listSessions() {
+    const ref=++sessionLoad;
+    $("sessionList").replaceChildren();
+    setText("sessionStatus","Memuat perangkat…");
+    setDisabled("changeRelayPinButton",true);
+    try {
+        const data = await api("/api/auth/sessions");
+        if (ref!==sessionLoad) return;
+        const rows=data.sessions.slice().sort((a,b)=>Number(b.current)-Number(a.current));
+        setText("sessionStatus",rows.length+" sesi aktif · Waktu dalam WIB");
+        setText("changeRelayPinButton",data.pin_configured?"Ubah PIN Relay":"Buat PIN Relay");
+        $("changeRelayPinButton").dataset.configured=String(data.pin_configured);
+        setDisabled("changeRelayPinButton",false);
+        for (const r of rows) {
+            const row=document.createElement("div"), info=document.createElement("div");
+            row.className="device-row";
+            const title=document.createElement("strong");
+            title.textContent=deviceLabel(r.user_agent||"")+(r.current?" · Sesi ini":"");
+            info.append(title);
+            for(const line of ["Masuk "+formatDateTime(r.created_at),
+                "Aktif terakhir "+formatDateTime(r.last_activity_at||r.created_at),
+                r.persistent?"Diingat sampai keluar":"Berakhir "+formatDateTime(r.expires_at)]) {
+                const el=document.createElement("small"); el.textContent=line; info.append(el);
+            }
+            const button=document.createElement("button");
+            button.className="btn btn-secondary";
+            button.textContent="Keluar";
+            button.onclick=r.current?logout:async()=>{
+                if(!confirm("Keluarkan sesi "+title.textContent+" yang masuk pada "+formatDateTime(r.created_at)+"?")) return;
+                button.disabled=true;
+                try {
+                    await authPost("revoke",{session_id:r.id});
+                    await listSessions();
+                } catch(e) {handleError(e); button.disabled=false;}
+            };
+            row.append(info,button); $("sessionList").append(row);
+        }
+    } catch(e) {
+        if(ref!==sessionLoad) return;
+        setText("sessionStatus","Daftar gagal dimuat. Tekan Perbarui untuk mencoba lagi.");
+        handleError(e);
+    }
+}
+function openCredentials(pin) {
+    const old=pin && $("changeRelayPinButton").dataset.configured==="true";
+    const form=$("securityForm");
+    form.reset();
+    form.dataset.mode=pin?"change-pin":"change-password";
+    setHidden("secError",true);
+    setText("securityTitle",pin?(old?"Ubah PIN relay":"Buat PIN relay"):"Ubah password");
+    setText("securityHint",pin?"Gunakan 6–12 angka. Menyimpan PIN tidak mengirim perintah ke GPS.":
+        "Gunakan 12–128 karakter. Setelah disimpan, semua perangkat akan keluar.");
+    setHidden("oldPinLabel",!old);
+    $("secOldPin").required=old;
+    $("secOldPin").disabled=!old;
+    setText("secNewLabel",pin?"PIN baru":"Password baru");
+    setText("secRepeatLabel",pin?"Ulangi PIN baru":"Ulangi password baru");
+    for(const el of [$("secNew"),$("secRepeat")]) {
+        el.minLength=pin?6:12; el.maxLength=pin?12:128;
+        el.inputMode=pin?"numeric":"text";
+        el.autocomplete=pin?"off":"new-password";
+    }
+    $("securityDialog").showModal();
+}
+async function submitCredentials(event) {
+    event.preventDefault();
+    const mode=$("securityForm").dataset.mode;
+    const pin=mode==="change-pin", next=$("secNew").value;
+    const error=message=>{setText("secError",message);setHidden("secError",false);};
+    if(next!==$("secRepeat").value) return error("Kedua isian baru belum sama.");
+    if(pin && !/^[0-9]{6,12}$/.test(next)) return error("PIN harus terdiri dari 6–12 angka.");
+    const body={current_password:$("secPassword").value};
+    if(pin) {
+        body.new_pin=next;
+        if(!$("secOldPin").disabled) {
+            body.current_pin=$("secOldPin").value;
+            if(!/^[0-9]{6,12}$/.test(body.current_pin)) return error("Cek format PIN saat ini.");
+            if(next===body.current_pin) return error("Pilih PIN yang berbeda.");
+        }
+    } else {
+        if(next===body.current_password) return error("Pilih password yang berbeda.");
+        body.new_password=next;
+    }
+    const gen=STATE.sessionGeneration;
+    setDisabled("secSave",true); setDisabled("secCancel",true);
+    try {
+        await authPost(mode,body);
+        if(gen!==STATE.sessionGeneration) return;
+        $("securityDialog").close();
+        if(!pin) return endLogin("Password berhasil diubah. Silakan masuk kembali.");
+        toast("PIN tersimpan","Pengaturan PIN relay berhasil diperbarui.","success");
+        await listSessions();
+    } catch(e) {
+        if(e.status===401) return handleError(e);
+        error(e.status===429?"Terlalu banyak percobaan. Coba lagi setelah 15 menit.":
+            e.status===403?"Password atau PIN saat ini tidak sesuai.":
+            e.status===409?"Status akun berubah. Muat ulang halaman.":friendlyError(e));
+    } finally {setDisabled("secSave",false);setDisabled("secCancel",false);}
+}
+function bindSecurity() {
+    $("sessionReload").onclick=listSessions;
+    $("changePasswordButton").onclick=()=>openCredentials(false);
+    $("changeRelayPinButton").onclick=()=>openCredentials(true);
+    $("secCancel").onclick=()=>$("securityDialog").close();
+    $("securityDialog").oncancel=e=>{if($("secSave").disabled)e.preventDefault();};
+    $("securityDialog").onclose=()=>$("securityForm").reset();
+    $("securityForm").onsubmit=submitCredentials;
+    $("logoutEverywhere").onclick=async()=>{
+        if(!confirm("Keluar dari semua perangkat, termasuk perangkat ini?")) return;
+        setDisabled("logoutEverywhere",true);
+        try {
+            await authPost("logout-all");
+            endLogin("Semua sesi telah dikeluarkan.");
+        } catch(e) {handleError(e);} finally {setDisabled("logoutEverywhere",false);}
+    };
+    window.addEventListener("storage",e=>{
+        if(isRemembered && STATE.token && (e.key===persistentKey || e.key===null) && e.newValue!==STATE.token) {
+            location.reload();
+        }
+    });
+    window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
+    const validate=async()=>{
+        if(!STATE.user || !STATE.token || document.hidden) return;
+        const token=STATE.token;
+        try {await api("/api/auth/me");}
+        catch(e){if(e.status===401 && STATE.token===token) handleError(e);}
+    };
+    document.addEventListener("visibilitychange",validate);
+    setInterval(validate,300000);
+}
+
 async function initialize() {
     if (STATE.initialized) {
         return;
@@ -4905,6 +5056,7 @@ async function initialize() {
     loadTheme();
 
     bindEvents();
+    bindSecurity();
 
     disablePendingControls();
 
@@ -4939,5 +5091,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.1.0
+   VERSION 1.3.0
    ===================================================== */
