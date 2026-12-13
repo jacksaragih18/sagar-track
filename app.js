@@ -1,0 +1,4941 @@
+
+"use strict";
+
+/* =====================================================
+   SAGAR TRACK
+   APPLICATION JAVASCRIPT
+   VERSION 1.1.0
+   ===================================================== */
+
+const CONFIG = Object.freeze({
+    APP_NAME: "SAGAR TRACK",
+    VERSION: "1.1.0",
+
+    API_BASE:
+        "https://track-api.jacksastrawansaragih.workers.dev",
+
+    SESSION_KEY: "sagar_track_session",
+    THEME_KEY: "sagar_track_theme",
+
+    REFRESH_SECONDS: 15,
+    REQUEST_TIMEOUT: 30000,
+
+    TIMEZONE: "Asia/Jakarta",
+
+    MAP_ZOOM: 16,
+
+    MAP_CENTER: [-2.5, 118],
+
+    MAP_DEFAULT_ZOOM: 5,
+
+    TILE_URL:
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+
+    TILE_ATTRIBUTION:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+});
+
+/* =====================================================
+   01. APPLICATION STATE
+   ===================================================== */
+
+const STATE = {
+    token: null,
+    user: null,
+
+    vehicles: [],
+    vehicleId: null,
+    vehicleScope: "all",
+
+    locations: new Map(),
+    locationErrors: new Map(),
+
+    vehicleSettings: null,
+    appSettings: null,
+    internet: null,
+
+    notifications: [],
+    securityEvents: [],
+    relayLogs: [],
+
+    currentPage: "dashboard",
+
+    theme: "system",
+
+    refreshSeconds: CONFIG.REFRESH_SECONDS,
+
+    refreshTimer: null,
+    clockTimer: null,
+
+    refreshing: false,
+    initialized: false,
+
+    sessionGeneration: 0,
+    selectionGeneration: 0,
+
+    autoFollow: true,
+
+    maps: {
+        dashboard: null,
+        live: null,
+        history: null
+    },
+
+    markers: {
+        dashboard: new Map(),
+        live: new Map()
+    },
+
+    history: {
+        points: [],
+        route: null,
+        marker: null,
+        timer: null,
+        index: 0,
+        speed: 1,
+        playing: false
+    }
+};
+
+/* =====================================================
+   02. DOM HELPERS
+   ===================================================== */
+
+const $ = id =>
+    document.getElementById(id);
+
+const $$ = selector =>
+    Array.from(document.querySelectorAll(selector));
+
+function setText(id, value) {
+    const element = $(id);
+
+    if (element) {
+        element.textContent =
+            value === null || value === undefined
+                ? "-"
+                : String(value);
+    }
+}
+
+function setHidden(id, hidden) {
+    const element = $(id);
+
+    if (element) {
+        element.hidden = Boolean(hidden);
+    }
+}
+
+function setDisabled(id, disabled) {
+    const element = $(id);
+
+    if (element) {
+        element.disabled = Boolean(disabled);
+    }
+}
+
+function bind(id, event, callback) {
+    const element = $(id);
+
+    if (element) {
+        element.addEventListener(event, callback);
+    }
+}
+
+function createElement(
+    tag,
+    className = "",
+    text = null
+) {
+    const element = document.createElement(tag);
+
+    if (className) {
+        element.className = className;
+    }
+
+    if (text !== null && text !== undefined) {
+        element.textContent = String(text);
+    }
+
+    return element;
+}
+
+function firstDefined(...values) {
+    return values.find(
+        value =>
+            value !== undefined &&
+            value !== null
+    ) ?? null;
+}
+
+function getArray(data, ...keys) {
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    for (const key of keys) {
+        if (Array.isArray(data?.[key])) {
+            return data[key];
+        }
+    }
+
+    if (Array.isArray(data?.result)) {
+        return data.result;
+    }
+
+    if (Array.isArray(data?.data)) {
+        return data.data;
+    }
+
+    return [];
+}
+
+function unwrap(value) {
+    if (
+        value &&
+        typeof value === "object" &&
+        "value" in value
+    ) {
+        return value.value;
+    }
+
+    return value;
+}
+
+function numberOrNull(value) {
+    value = unwrap(value);
+
+    if (
+        value === null ||
+        value === undefined ||
+        value === "" ||
+        typeof value === "boolean"
+    ) {
+        return null;
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? number
+        : null;
+}
+
+function booleanOrNull(value) {
+    value = unwrap(value);
+
+    if (
+        value === true ||
+        value === 1 ||
+        value === "1" ||
+        value === "true"
+    ) {
+        return true;
+    }
+
+    if (
+        value === false ||
+        value === 0 ||
+        value === "0" ||
+        value === "false"
+    ) {
+        return false;
+    }
+
+    return null;
+}
+
+function nowSeconds() {
+    return Math.floor(Date.now() / 1000);
+}
+
+function validCoordinates(lat, lng) {
+    return (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+    );
+}
+
+/* =====================================================
+   03. FORMATTERS
+   ===================================================== */
+
+function formatNumber(value, decimals = 0) {
+    const number = numberOrNull(value);
+
+    if (number === null) {
+        return "-";
+    }
+
+    return new Intl.NumberFormat("id-ID", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+    }).format(number);
+}
+
+function formatDateTime(value) {
+    if (
+        value === null ||
+        value === undefined ||
+        value === ""
+    ) {
+        return "-";
+    }
+
+    let date;
+
+    if (
+        typeof value === "number" ||
+        /^\d+(\.\d+)?$/.test(String(value))
+    ) {
+        const number = Number(value);
+
+        date = new Date(
+            number < 1e12
+                ? number * 1000
+                : number
+        );
+    } else {
+        const text = String(value);
+
+        const normalized =
+            /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)
+                ? text.replace(" ", "T") + "Z"
+                : text;
+
+        date = new Date(normalized);
+    }
+
+    if (Number.isNaN(date.getTime())) {
+        return "-";
+    }
+
+    return new Intl.DateTimeFormat("id-ID", {
+        timeZone: CONFIG.TIMEZONE,
+
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+
+        hour12: false
+    }).format(date);
+}
+
+function formatAge(timestamp) {
+    const value = numberOrNull(timestamp);
+
+    if (value === null) {
+        return "-";
+    }
+
+    const seconds = Math.max(
+        0,
+        nowSeconds() - value
+    );
+
+    if (seconds < 60) {
+        return `${Math.floor(seconds)} detik lalu`;
+    }
+
+    if (seconds < 3600) {
+        return `${Math.floor(seconds / 60)} menit lalu`;
+    }
+
+    if (seconds < 86400) {
+        return `${Math.floor(seconds / 3600)} jam lalu`;
+    }
+
+    return `${Math.floor(seconds / 86400)} hari lalu`;
+}
+
+function formatInterval(value) {
+    const seconds = numberOrNull(value);
+
+    if (seconds === null) {
+        return "-";
+    }
+
+    if (seconds < 60) {
+        return `${seconds} detik`;
+    }
+
+    if (seconds < 3600) {
+        return `${formatNumber(seconds / 60, 1)} menit`;
+    }
+
+    return `${formatNumber(seconds / 3600, 1)} jam`;
+}
+
+function formatDuration(seconds) {
+    seconds = Math.max(
+        0,
+        Math.floor(Number(seconds) || 0)
+    );
+
+    const hours = Math.floor(seconds / 3600);
+
+    const minutes =
+        Math.floor((seconds % 3600) / 60);
+
+    const remaining = seconds % 60;
+
+    return [
+        hours ? `${hours} jam` : "",
+        minutes ? `${minutes} menit` : "",
+        !hours && !minutes
+            ? `${remaining} detik`
+            : ""
+    ].filter(Boolean).join(" ");
+}
+
+function formatBytes(bytes) {
+    const value = numberOrNull(bytes);
+
+    if (value === null) {
+        return "-";
+    }
+
+    if (value < 1000) {
+        return `${formatNumber(value)} B`;
+    }
+
+    if (value < 1000000) {
+        return `${formatNumber(value / 1000, 2)} KB`;
+    }
+
+    if (value < 1000000000) {
+        return `${formatNumber(value / 1000000, 2)} MB`;
+    }
+
+    return `${formatNumber(value / 1000000000, 2)} GB`;
+}
+
+function formatMoney(value) {
+    const number = numberOrNull(value);
+
+    if (number === null) {
+        return "-";
+    }
+
+    return new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        maximumFractionDigits: 0
+    }).format(number);
+}
+
+function onOff(value) {
+    if (value === true) {
+        return "ON";
+    }
+
+    if (value === false) {
+        return "OFF";
+    }
+
+    return "Tidak diketahui";
+}
+
+/* =====================================================
+   04. SESSION MANAGEMENT
+   ===================================================== */
+
+function saveSession(token) {
+    STATE.token = token;
+
+    try {
+        sessionStorage.setItem(
+            CONFIG.SESSION_KEY,
+            token
+        );
+    } catch {
+        // Session remains available in memory.
+    }
+}
+
+function getSession() {
+    if (STATE.token) {
+        return STATE.token;
+    }
+
+    try {
+        return sessionStorage.getItem(
+            CONFIG.SESSION_KEY
+        );
+    } catch {
+        return null;
+    }
+}
+
+function clearSession() {
+    STATE.token = null;
+
+    try {
+        sessionStorage.removeItem(
+            CONFIG.SESSION_KEY
+        );
+    } catch {
+        // Session memory has been cleared.
+    }
+}
+
+function resetPrivateState() {
+    STATE.sessionGeneration++;
+    STATE.selectionGeneration++;
+
+    stopAutoRefresh();
+    stopPlayback();
+
+    STATE.user = null;
+    STATE.vehicles = [];
+    STATE.vehicleId = null;
+    STATE.vehicleScope = "all";
+
+    STATE.locations.clear();
+    STATE.locationErrors.clear();
+
+    STATE.vehicleSettings = null;
+    STATE.appSettings = null;
+    STATE.internet = null;
+
+    STATE.notifications = [];
+    STATE.securityEvents = [];
+    STATE.relayLogs = [];
+
+    STATE.history.points = [];
+    STATE.history.index = 0;
+
+    STATE.currentPage = "dashboard";
+    STATE.refreshing = false;
+
+    destroyMaps();
+
+    [
+        "vehicleList",
+        "vehicleSelector",
+        "notificationList",
+        "securityEventList",
+        "relayLogList",
+        "packageList",
+        "vehicleManagementList"
+    ].forEach(id => {
+        $(id)?.replaceChildren();
+    });
+}
+
+/* =====================================================
+   05. API CLIENT
+   ===================================================== */
+
+async function api(
+    path,
+    options = {},
+    authenticated = true
+) {
+    const headers = {
+        Accept: "application/json"
+    };
+
+    if (options.body !== undefined) {
+        headers["Content-Type"] =
+            "application/json";
+    }
+
+    if (authenticated) {
+        const token = getSession();
+
+        if (!token) {
+            const error = new Error(
+                "Sesi login tidak tersedia."
+            );
+
+            error.status = 401;
+
+            throw error;
+        }
+
+        headers.Authorization =
+            `Bearer ${token}`;
+    }
+
+    const controller =
+        new AbortController();
+
+    const timeout = setTimeout(
+        () => controller.abort(),
+        CONFIG.REQUEST_TIMEOUT
+    );
+
+    try {
+        const response = await fetch(
+            CONFIG.API_BASE + path,
+            {
+                method: options.method || "GET",
+
+                headers,
+
+                body:
+                    options.body !== undefined
+                        ? JSON.stringify(options.body)
+                        : undefined,
+
+                credentials: "omit",
+                cache: "no-store",
+
+                signal: controller.signal
+            }
+        );
+
+        const data = await response.json()
+            .catch(() => ({}));
+
+        if (
+            !response.ok ||
+            data.success === false
+        ) {
+            const error = new Error(
+                data.error ||
+                "Permintaan API gagal."
+            );
+
+            error.status = response.status;
+
+            throw error;
+        }
+
+        return data;
+
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+function vehiclePath(action = "") {
+    if (!STATE.vehicleId) {
+        throw new Error(
+            "Pilih kendaraan terlebih dahulu."
+        );
+    }
+
+    const id = encodeURIComponent(
+        String(STATE.vehicleId)
+    );
+
+    return `/api/vehicles/${id}${
+        action ? "/" + action : ""
+    }`;
+}
+
+function friendlyError(error) {
+    if (error.status === 401) {
+        return "Sesi berakhir atau informasi login salah.";
+    }
+
+    if (error.status === 403) {
+        return "Akses ditolak oleh server.";
+    }
+
+    if (
+        error.status === 429 ||
+        error.status === 423
+    ) {
+        return "Terlalu banyak percobaan. Silakan tunggu.";
+    }
+
+    if (error.status === 404) {
+        return "Data atau layanan belum tersedia.";
+    }
+
+    if (error.name === "AbortError") {
+        return "Server terlalu lama merespons.";
+    }
+
+    if (error instanceof TypeError) {
+        return "Koneksi ke server gagal. Periksa internet.";
+    }
+
+    if (error.status >= 500) {
+        return "Server sedang mengalami gangguan.";
+    }
+
+    return error.message ||
+        "Terjadi kesalahan.";
+}
+
+function handleError(error) {
+    if (error.status === 401) {
+        clearSession();
+        resetPrivateState();
+
+        showLogin();
+
+        showMessage(
+            "loginMessage",
+            "Sesi berakhir. Silakan login kembali."
+        );
+
+        return;
+    }
+
+    toast(
+        "Terjadi kesalahan",
+        friendlyError(error),
+        "error"
+    );
+}
+
+/* =====================================================
+   06. MESSAGES AND TOASTS
+   ===================================================== */
+
+function showMessage(
+    id,
+    message,
+    type = "error"
+) {
+    const element = $(id);
+
+    if (!element) {
+        return;
+    }
+
+    element.className =
+        `message ${type}`;
+
+    element.textContent = message;
+    element.hidden = false;
+}
+
+function hideMessage(id) {
+    const element = $(id);
+
+    if (element) {
+        element.hidden = true;
+        element.textContent = "";
+    }
+}
+
+function toast(
+    title,
+    message,
+    type = "info"
+) {
+    const container =
+        $("toastContainer");
+
+    if (!container) {
+        return;
+    }
+
+    const item = createElement(
+        "div",
+        `toast ${type}`
+    );
+
+    item.setAttribute(
+        "role",
+        type === "error" ? "alert" : "status"
+    );
+
+    const content =
+        createElement("div", "flex-1");
+
+    content.append(
+        createElement(
+            "div",
+            "toast-title",
+            title
+        ),
+
+        createElement(
+            "div",
+            "toast-message",
+            message
+        )
+    );
+
+    const close = createElement(
+        "button",
+        "btn btn-ghost btn-sm",
+        "×"
+    );
+
+    close.type = "button";
+
+    close.setAttribute(
+        "aria-label",
+        "Tutup notifikasi"
+    );
+
+    close.addEventListener(
+        "click",
+        () => item.remove()
+    );
+
+    item.append(content, close);
+
+    container.appendChild(item);
+
+    setTimeout(
+        () => item.remove(),
+        5000
+    );
+}
+
+function showEmpty(
+    id,
+    title,
+    description = ""
+) {
+    const container = $(id);
+
+    if (!container) {
+        return;
+    }
+
+    const item = createElement(
+        "div",
+        "empty-state"
+    );
+
+    item.append(
+        createElement(
+            "div",
+            "empty-state-title",
+            title
+        ),
+
+        createElement(
+            "div",
+            "empty-state-description",
+            description
+        )
+    );
+
+    container.replaceChildren(item);
+}
+
+function showLoading(id, text = "Memuat data...") {
+    const container = $(id);
+
+    if (!container) {
+        return;
+    }
+
+    const item = createElement(
+        "div",
+        "loading-state"
+    );
+
+    item.append(
+        createElement("span", "spinner"),
+        createElement("span", "", text)
+    );
+
+    container.replaceChildren(item);
+}
+
+/* =====================================================
+   07. THEME MANAGEMENT
+   ===================================================== */
+
+function loadTheme() {
+    try {
+        const stored = localStorage.getItem(
+            CONFIG.THEME_KEY
+        );
+
+        if (
+            ["light", "dark", "system"]
+                .includes(stored)
+        ) {
+            STATE.theme = stored;
+        }
+    } catch {
+        STATE.theme = "system";
+    }
+
+    applyTheme(STATE.theme);
+}
+
+function applyTheme(theme) {
+    if (
+        !["light", "dark", "system"]
+            .includes(theme)
+    ) {
+        theme = "system";
+    }
+
+    STATE.theme = theme;
+
+    const resolved =
+        theme === "system"
+            ? (
+                window.matchMedia(
+                    "(prefers-color-scheme: dark)"
+                ).matches
+                    ? "dark"
+                    : "light"
+            )
+            : theme;
+
+    document.documentElement.dataset.theme =
+        resolved;
+
+    if ($("themeSelect")) {
+        $("themeSelect").value = theme;
+    }
+
+    setText(
+        "themeButton",
+        resolved === "dark" ? "☀" : "☾"
+    );
+}
+
+function saveTheme(theme) {
+    applyTheme(theme);
+
+    try {
+        localStorage.setItem(
+            CONFIG.THEME_KEY,
+            STATE.theme
+        );
+    } catch {
+        // Theme remains active for this page.
+    }
+}
+
+function toggleTheme() {
+    const current =
+        document.documentElement.dataset.theme;
+
+    saveTheme(
+        current === "dark"
+            ? "light"
+            : "dark"
+    );
+}
+
+/* =====================================================
+   08. CLOCK
+   ===================================================== */
+
+function updateClock() {
+    const date = new Date();
+
+    const time = new Intl.DateTimeFormat(
+        "id-ID",
+        {
+            timeZone: CONFIG.TIMEZONE,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false
+        }
+    ).format(date);
+
+    const day = new Intl.DateTimeFormat(
+        "id-ID",
+        {
+            timeZone: CONFIG.TIMEZONE,
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        }
+    ).format(date);
+
+    setText("headerClockTime", time);
+    setText("headerClockDate", day);
+}
+
+function startClock() {
+    clearInterval(STATE.clockTimer);
+
+    updateClock();
+
+    STATE.clockTimer = setInterval(
+        updateClock,
+        1000
+    );
+}
+
+/* =====================================================
+   09. AUTHENTICATION
+   ===================================================== */
+
+function showLogin() {
+    setHidden("loginScreen", false);
+    setHidden("appShell", true);
+
+    if ($("password")) {
+        $("password").value = "";
+        $("password").type = "password";
+    }
+
+    $("togglePassword")?.setAttribute(
+        "aria-pressed",
+        "false"
+    );
+
+    closeSidebar();
+}
+
+async function login(event) {
+    event.preventDefault();
+
+    hideMessage("loginMessage");
+
+    const username =
+        $("username")?.value.trim() || "";
+
+    const password =
+        $("password")?.value || "";
+
+    if (!username || !password) {
+        showMessage(
+            "loginMessage",
+            "Username dan password wajib diisi."
+        );
+
+        return;
+    }
+
+    setDisabled("loginButton", true);
+    setHidden("loginSpinner", false);
+
+    setText(
+        "loginButtonText",
+        "Sedang masuk..."
+    );
+
+    try {
+        const data = await api(
+            "/api/auth/login",
+            {
+                method: "POST",
+
+                body: {
+                    username,
+                    password,
+
+                    device_name:
+                        "SAGAR TRACK Web"
+                }
+            },
+            false
+        );
+
+        if (
+            typeof data.token !== "string" ||
+            !/^[a-f0-9]{64}$/.test(data.token)
+        ) {
+            throw new Error(
+                "Token sesi tidak valid."
+            );
+        }
+
+        resetPrivateState();
+
+        saveSession(data.token);
+
+        STATE.user = data.user || {};
+
+        if ($("password")) {
+            $("password").value = "";
+        }
+
+        await startApplication();
+
+    } catch (error) {
+        showLogin();
+
+        showMessage(
+            "loginMessage",
+            friendlyError(error)
+        );
+
+    } finally {
+        setDisabled("loginButton", false);
+        setHidden("loginSpinner", true);
+
+        setText("loginButtonText", "Masuk");
+    }
+}
+
+async function logout() {
+    if (
+        !window.confirm(
+            "Keluar dari SAGAR TRACK?"
+        )
+    ) {
+        return;
+    }
+
+    setDisabled("logoutButton", true);
+
+    try {
+        await api(
+            "/api/auth/logout",
+            {
+                method: "POST"
+            }
+        );
+
+    } catch (error) {
+        if (error.status !== 401) {
+            toast(
+                "Logout belum berhasil",
+                friendlyError(error),
+                "error"
+            );
+
+            setDisabled(
+                "logoutButton",
+                false
+            );
+
+            return;
+        }
+    }
+
+    clearSession();
+    resetPrivateState();
+
+    showLogin();
+
+    showMessage(
+        "loginMessage",
+        "Anda berhasil keluar.",
+        "success"
+    );
+
+    setDisabled("logoutButton", false);
+}
+
+async function restoreSession() {
+    const token = getSession();
+
+    if (!token) {
+        showLogin();
+        return;
+    }
+
+    setDisabled("loginButton", true);
+
+    try {
+        const data = await api(
+            "/api/auth/me"
+        );
+
+        STATE.token = token;
+        STATE.user = data.user || {};
+
+        await startApplication();
+
+    } catch (error) {
+        if (error.status === 401) {
+            clearSession();
+            resetPrivateState();
+        }
+
+        showLogin();
+
+        showMessage(
+            "loginMessage",
+            friendlyError(error)
+        );
+
+    } finally {
+        setDisabled("loginButton", false);
+    }
+}
+
+function togglePassword() {
+    const input = $("password");
+
+    if (!input) {
+        return;
+    }
+
+    const visible =
+        input.type === "password";
+
+    input.type =
+        visible ? "text" : "password";
+
+    $("togglePassword")?.setAttribute(
+        "aria-pressed",
+        String(visible)
+    );
+
+    $("togglePassword")?.setAttribute(
+        "aria-label",
+
+        visible
+            ? "Sembunyikan password"
+            : "Tampilkan password"
+    );
+}
+
+/* =====================================================
+   10. APPLICATION STARTUP
+   ===================================================== */
+
+async function startApplication() {
+    const generation =
+        STATE.sessionGeneration;
+
+    setHidden("loginScreen", true);
+    setHidden("appShell", false);
+
+    setText(
+        "sidebarUsername",
+        STATE.user?.username || "-"
+    );
+
+    setText(
+        "userAvatar",
+        String(
+            STATE.user?.username || "U"
+        ).charAt(0).toUpperCase()
+    );
+
+    setText(
+        "appVersion",
+        `Version ${CONFIG.VERSION}`
+    );
+
+    await loadAppSettings();
+
+    if (
+        generation !== STATE.sessionGeneration
+    ) {
+        return;
+    }
+
+    await loadVehicles();
+
+    if (
+        generation !== STATE.sessionGeneration
+    ) {
+        return;
+    }
+
+    await navigate("dashboard");
+
+    startAutoRefresh();
+
+    loadNotifications().catch(handleError);
+}
+
+/* =====================================================
+   11. APP SETTINGS
+   ===================================================== */
+
+async function loadAppSettings() {
+    const generation =
+        STATE.sessionGeneration;
+
+    try {
+        const data = await api(
+            "/api/app/settings"
+        );
+
+        if (
+            generation !== STATE.sessionGeneration
+        ) {
+            return;
+        }
+
+        STATE.appSettings =
+            data.settings ||
+            data.app_settings ||
+            data.result?.[0] ||
+            data.data ||
+            data;
+
+        const refresh = numberOrNull(
+            STATE.appSettings
+                ?.dashboard_refresh_seconds
+        );
+
+        STATE.refreshSeconds =
+            refresh === null
+                ? CONFIG.REFRESH_SECONDS
+                : Math.min(
+                    300,
+                    Math.max(15, refresh)
+                );
+
+        STATE.autoFollow =
+            booleanOrNull(
+                STATE.appSettings?.auto_follow
+            ) !== false;
+
+        if ($("autoFollow")) {
+            $("autoFollow").checked =
+                STATE.autoFollow;
+        }
+
+        setText(
+            "refreshIntervalLabel",
+            `${STATE.refreshSeconds} detik`
+        );
+
+    } catch (error) {
+        if (error.status === 401) {
+            throw error;
+        }
+
+        STATE.appSettings = null;
+    }
+}
+
+/* =====================================================
+   12. VEHICLE MANAGEMENT
+   ===================================================== */
+
+function selectedVehicle() {
+    return STATE.vehicles.find(
+        vehicle =>
+            String(vehicle.id) ===
+            String(STATE.vehicleId)
+    ) || null;
+}
+
+function vehicleName(vehicle) {
+    return vehicle?.name ||
+        vehicle?.vehicle_name ||
+        "Kendaraan";
+}
+
+async function loadVehicles() {
+    const generation =
+        STATE.sessionGeneration;
+
+    const data = await api(
+        "/api/vehicles"
+    );
+
+    if (
+        generation !== STATE.sessionGeneration
+    ) {
+        return;
+    }
+
+    STATE.vehicles = getArray(
+        data,
+        "vehicles",
+        "items"
+    ).filter(
+        vehicle =>
+            vehicle.id !== undefined &&
+            vehicle.id !== null
+    );
+
+    const defaultId =
+        STATE.appSettings
+            ?.default_vehicle_id;
+
+    const selected =
+        STATE.vehicles.find(
+            vehicle =>
+                String(vehicle.id) ===
+                String(STATE.vehicleId)
+        ) ||
+
+        STATE.vehicles.find(
+            vehicle =>
+                String(vehicle.id) ===
+                String(defaultId)
+        ) ||
+
+        STATE.vehicles[0] ||
+        null;
+
+    STATE.vehicleId =
+        selected?.id ?? null;
+
+    STATE.vehicleScope =
+        STATE.vehicles.length === 1
+            ? String(STATE.vehicleId)
+            : "all";
+
+    renderVehicleSelector();
+    renderVehicleList();
+    renderVehicleManagement();
+    renderSummary();
+}
+
+function renderVehicleSelector() {
+    const selector =
+        $("vehicleSelector");
+
+    if (!selector) {
+        return;
+    }
+
+    selector.replaceChildren();
+
+    const allOption =
+        document.createElement("option");
+
+    allOption.value = "all";
+
+    allOption.textContent =
+        `Semua Kendaraan (${STATE.vehicles.length})`;
+
+    selector.appendChild(allOption);
+
+    for (const vehicle of STATE.vehicles) {
+        const option =
+            document.createElement("option");
+
+        option.value = String(vehicle.id);
+
+        option.textContent =
+            vehicleName(vehicle);
+
+        selector.appendChild(option);
+    }
+
+    selector.value =
+        STATE.vehicleScope;
+
+    selector.disabled =
+        STATE.vehicles.length === 0;
+}
+
+async function selectVehicle(id) {
+    if (String(id) === "all") {
+        STATE.vehicleScope = "all";
+
+        if ($("vehicleSelector")) {
+            $("vehicleSelector").value =
+                "all";
+        }
+
+        renderVehicleList();
+        renderDashboardMap(true);
+
+        return;
+    }
+
+    const vehicle =
+        STATE.vehicles.find(
+            item =>
+                String(item.id) === String(id)
+        );
+
+    if (!vehicle) {
+        return;
+    }
+
+    STATE.selectionGeneration++;
+
+    STATE.vehicleId = vehicle.id;
+    STATE.vehicleScope = String(vehicle.id);
+
+    STATE.vehicleSettings = null;
+    STATE.internet = null;
+
+    STATE.securityEvents = [];
+    STATE.relayLogs = [];
+
+    stopPlayback();
+    clearHistory();
+
+    if ($("vehicleSelector")) {
+        $("vehicleSelector").value =
+            STATE.vehicleScope;
+    }
+
+    renderVehicleList();
+    renderVehicleDetails();
+    renderDashboardMap(true);
+
+    await refreshLocations();
+
+    await loadCurrentPageData();
+}
+
+function renderVehicleList() {
+    const container = $("vehicleList");
+
+    if (!container) {
+        return;
+    }
+
+    const search = (
+        $("vehicleSearch")?.value || ""
+    ).toLowerCase().trim();
+
+    const vehicles = STATE.vehicles.filter(
+        vehicle =>
+            [
+                vehicleName(vehicle),
+                vehicle.plate_number,
+                vehicle.brand,
+                vehicle.model
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase()
+                .includes(search)
+    );
+
+    container.replaceChildren();
+
+    if (!vehicles.length) {
+        showEmpty(
+            "vehicleList",
+            "Tidak ada kendaraan",
+            "Kendaraan belum tersedia atau tidak ditemukan."
+        );
+
+        return;
+    }
+
+    for (const vehicle of vehicles) {
+        const id = String(vehicle.id);
+
+        const location =
+            STATE.locations.get(id);
+
+        const selected =
+            id === String(STATE.vehicleId);
+
+        const item = createElement(
+            "button",
+
+            "vehicle-item" +
+                (selected ? " active" : "")
+        );
+
+        item.type = "button";
+
+        const thumbnail = createElement(
+            "div",
+            "vehicle-thumbnail",
+            vehicle.vehicle_type === "motorcycle"
+                ? "🏍"
+                : "🚘"
+        );
+
+        const info = createElement(
+            "div",
+            "vehicle-item-info"
+        );
+
+        info.append(
+            createElement(
+                "div",
+                "vehicle-name",
+                vehicleName(vehicle)
+            ),
+
+            createElement(
+                "div",
+                "vehicle-plate",
+
+                vehicle.plate_number ||
+                [
+                    vehicle.brand,
+                    vehicle.model
+                ].filter(Boolean).join(" ") ||
+                "Plat belum diisi"
+            )
+        );
+
+        const status = createElement(
+            "div",
+            "vehicle-item-status"
+        );
+
+        const online =
+            location?.online ?? null;
+
+        status.appendChild(
+            makeBadge(
+                online === true
+                    ? "Online"
+                    : online === false
+                        ? "Offline"
+                        : "Belum diketahui",
+
+                online === true
+                    ? "online"
+                    : "offline"
+            )
+        );
+
+        info.appendChild(status);
+
+        item.append(thumbnail, info);
+
+        item.addEventListener(
+            "click",
+            () => {
+                selectVehicle(vehicle.id)
+                    .catch(handleError);
+            }
+        );
+
+        container.appendChild(item);
+    }
+}
+
+function renderVehicleManagement() {
+    const container =
+        $("vehicleManagementList");
+
+    if (!container) {
+        return;
+    }
+
+    container.replaceChildren();
+
+    for (const vehicle of STATE.vehicles) {
+        const item = createElement(
+            "div",
+            "package-item"
+        );
+
+        const info =
+            createElement("div", "flex-1");
+
+        info.append(
+            createElement(
+                "div",
+                "package-name",
+                vehicleName(vehicle)
+            ),
+
+            createElement(
+                "div",
+                "package-detail",
+                [
+                    vehicle.brand,
+                    vehicle.model,
+                    vehicle.vehicle_year,
+                    vehicle.plate_number
+                ].filter(Boolean).join(" · ")
+            )
+        );
+
+        const button = createElement(
+            "button",
+            "btn btn-secondary btn-sm",
+            "Pilih"
+        );
+
+        button.type = "button";
+
+        button.addEventListener(
+            "click",
+            () => {
+                selectVehicle(vehicle.id)
+                    .catch(handleError);
+            }
+        );
+
+        item.append(info, button);
+
+        container.appendChild(item);
+    }
+}
+
+/* =====================================================
+   13. LOCATION NORMALIZATION
+   ===================================================== */
+
+function normalizeLocation(data) {
+    const raw =
+        data.location ||
+        data.data ||
+        data.result?.[0] ||
+        data;
+
+    const connection =
+        raw.connection || {};
+
+    const latitude = numberOrNull(
+        firstDefined(
+            raw.latitude,
+            raw["position.latitude"]
+        )
+    );
+
+    const longitude = numberOrNull(
+        firstDefined(
+            raw.longitude,
+            raw["position.longitude"]
+        )
+    );
+
+    const gpsValid = booleanOrNull(
+        firstDefined(
+            raw.gps_valid,
+            raw["position.valid"]
+        )
+    );
+
+    const online = booleanOrNull(
+        firstDefined(
+            raw.online,
+            raw.connected,
+
+            connection.online,
+            connection.connected,
+            connection.is_online,
+
+            data.online,
+            data.connected
+        )
+    );
+
+    return {
+        latitude,
+        longitude,
+
+        locationAvailable:
+            validCoordinates(
+                latitude,
+                longitude
+            ) &&
+            raw.location_available !== false &&
+            gpsValid !== false,
+
+        online,
+
+        speed: numberOrNull(
+            firstDefined(
+                raw.speed,
+                raw["position.speed"]
+            )
+        ),
+
+        direction: numberOrNull(
+            firstDefined(
+                raw.direction,
+                raw["position.direction"]
+            )
+        ),
+
+        satellites: numberOrNull(
+            firstDefined(
+                raw.satellites,
+                raw["position.satellites"]
+            )
+        ),
+
+        gpsValid,
+
+        gpsStatus: booleanOrNull(
+            firstDefined(
+                raw.gps_status,
+                raw["gnss.status"]
+            )
+        ),
+
+        ignition: booleanOrNull(
+            firstDefined(
+                raw.ignition,
+                raw["engine.ignition.status"]
+            )
+        ),
+
+        engineBlocked: booleanOrNull(
+            firstDefined(
+                raw.engine_blocked,
+                raw["engine.blocked.status"]
+            )
+        ),
+
+        defenseActive: booleanOrNull(
+            firstDefined(
+                raw.defense_active,
+                raw["defense.active.status"]
+            )
+        ),
+
+        externalVoltage: numberOrNull(
+            firstDefined(
+                raw.external_voltage,
+                raw["external.powersource.voltage"]
+            )
+        ),
+
+        batteryLevel: numberOrNull(
+            firstDefined(
+                raw.battery_level,
+                raw["battery.level"]
+            )
+        ),
+
+        batteryCharging: booleanOrNull(
+            firstDefined(
+                raw.battery_charging,
+                raw["battery.charging.status"]
+            )
+        ),
+
+        gsmSignal: numberOrNull(
+            firstDefined(
+                raw.gsm_signal,
+                raw["gsm.signal.level"]
+            )
+        ),
+
+        mileage: numberOrNull(
+            firstDefined(
+                raw.mileage,
+                raw["vehicle.mileage"]
+            )
+        ),
+
+        powerCutAlarm: booleanOrNull(
+            firstDefined(
+                raw.power_cut_alarm,
+                raw["power.cut.alarm"]
+            )
+        ),
+
+        timestamp: numberOrNull(
+            firstDefined(
+                raw.timestamp,
+                raw.location_timestamp
+            )
+        ),
+
+        lastSeen: numberOrNull(
+            firstDefined(
+                connection.last_seen,
+                connection.last_active,
+                raw.last_seen,
+                raw.last_active
+            )
+        ),
+
+        address:
+            raw.address ||
+            raw.location_address ||
+            null,
+
+        fetchedAt: nowSeconds()
+    };
+}
+
+/* =====================================================
+   14. LOAD GPS LOCATIONS
+   ===================================================== */
+
+async function refreshLocations() {
+    if (STATE.refreshing) {
+        return;
+    }
+
+    const generation =
+        STATE.sessionGeneration;
+
+    STATE.refreshing = true;
+
+    setDisabled("refreshButton", true);
+
+    setText(
+        "apiStatus",
+        "Memperbarui..."
+    );
+
+    try {
+        const vehicles =
+            [...STATE.vehicles];
+
+        const results =
+            await Promise.allSettled(
+                vehicles.map(
+                    async vehicle => {
+                        const id =
+                            String(vehicle.id);
+
+                        const data = await api(
+                            `/api/vehicles/${encodeURIComponent(id)}/location`
+                        );
+
+                        return {
+                            id,
+
+                            location:
+                                normalizeLocation(data)
+                        };
+                    }
+                )
+            );
+
+        if (
+            generation !== STATE.sessionGeneration
+        ) {
+            return;
+        }
+
+        let successCount = 0;
+
+        results.forEach((result, index) => {
+            const id =
+                String(vehicles[index].id);
+
+            if (result.status === "fulfilled") {
+                STATE.locations.set(
+                    id,
+                    result.value.location
+                );
+
+                STATE.locationErrors.delete(id);
+
+                successCount++;
+
+            } else {
+                STATE.locationErrors.set(
+                    id,
+                    friendlyError(result.reason)
+                );
+
+                const previous =
+                    STATE.locations.get(id);
+
+                if (previous) {
+                    STATE.locations.set(
+                        id,
+                        {
+                            ...previous,
+                            online: null
+                        }
+                    );
+                }
+            }
+        });
+
+        const unauthorized =
+            results.find(
+                result =>
+                    result.status === "rejected" &&
+                    result.reason?.status === 401
+            );
+
+        if (unauthorized) {
+            handleError(unauthorized.reason);
+            return;
+        }
+
+        setText(
+            "apiStatus",
+
+            vehicles.length === 0
+                ? "Belum ada kendaraan"
+                : successCount === vehicles.length
+                    ? "API terhubung"
+                    : successCount > 0
+                        ? "Sebagian data gagal"
+                        : "Data GPS gagal dimuat"
+        );
+
+        if (successCount > 0) {
+            setText(
+                "lastRefresh",
+                formatDateTime(nowSeconds())
+            );
+        }
+
+        renderSummary();
+        renderVehicleList();
+        renderVehicleDetails();
+        renderDashboardMap();
+        renderLiveTracking();
+
+    } finally {
+        if (
+            generation === STATE.sessionGeneration
+        ) {
+            STATE.refreshing = false;
+
+            setDisabled(
+                "refreshButton",
+                false
+            );
+        }
+    }
+}
+
+/* =====================================================
+   15. DASHBOARD SUMMARY
+   ===================================================== */
+
+function renderSummary() {
+    let online = 0;
+    let offline = 0;
+    let unknown = 0;
+
+    for (const vehicle of STATE.vehicles) {
+        const location =
+            STATE.locations.get(
+                String(vehicle.id)
+            );
+
+        if (location?.online === true) {
+            online++;
+        } else if (location?.online === false) {
+            offline++;
+        } else {
+            unknown++;
+        }
+    }
+
+    const alerts =
+        STATE.notifications.filter(
+            item =>
+                !booleanOrNull(item.is_read) &&
+                ["warning", "critical"]
+                    .includes(item.severity)
+        ).length;
+
+    setText(
+        "summaryTotal",
+        STATE.vehicles.length
+    );
+
+    setText("summaryOnline", online);
+    setText("summaryOffline", offline);
+    setText("summaryAlerts", alerts);
+
+    setText(
+        "summaryUnknown",
+        `${unknown} belum diketahui`
+    );
+}
+
+function makeBadge(label, type) {
+    const badge = createElement(
+        "span",
+        `status-badge status-${type}`
+    );
+
+    badge.append(
+        createElement(
+            "span",
+            "status-dot"
+        ),
+
+        document.createTextNode(label)
+    );
+
+    return badge;
+}
+
+function renderBadge(id, label, type) {
+    const container = $(id);
+
+    if (container) {
+        container.replaceChildren(
+            makeBadge(label, type)
+        );
+    }
+}
+
+/* =====================================================
+   16. VEHICLE DETAILS
+   ===================================================== */
+
+function renderVehicleDetails() {
+    const vehicle = selectedVehicle();
+
+    const location =
+        STATE.locations.get(
+            String(STATE.vehicleId)
+        );
+
+    setText(
+        "selectedVehicleName",
+        vehicle
+            ? vehicleName(vehicle)
+            : "Belum ada kendaraan"
+    );
+
+    setText(
+        "selectedVehiclePlate",
+        vehicle?.plate_number ||
+        "Plat belum diisi"
+    );
+
+    setText(
+        "selectedVehicleModel",
+        [
+            vehicle?.brand,
+            vehicle?.model,
+            vehicle?.vehicle_year
+        ].filter(Boolean).join(" ") || "-"
+    );
+
+    const online =
+        location?.online ?? null;
+
+    renderBadge(
+        "gpsConnectionStatus",
+
+        online === true
+            ? "Online"
+            : online === false
+                ? "Offline"
+                : "Belum diketahui",
+
+        online === true
+            ? "online"
+            : "offline"
+    );
+
+    const ignition =
+        location?.ignition ?? null;
+
+    renderBadge(
+        "ignitionStatus",
+
+        online === true
+            ? `ACC ${onOff(ignition)}`
+            : `ACC terakhir: ${onOff(ignition)}`,
+
+        ignition === true && online === true
+            ? "on"
+            : "neutral"
+    );
+
+    const freshSpeed =
+        online === true
+            ? location?.speed
+            : null;
+
+    const moving =
+        freshSpeed !== null &&
+        freshSpeed !== undefined
+            ? freshSpeed > 0
+            : null;
+
+    renderBadge(
+        "movementStatus",
+
+        moving === true
+            ? "Bergerak"
+            : moving === false
+                ? "Berhenti"
+                : "Tidak diketahui",
+
+        moving === true
+            ? "moving"
+            : "neutral"
+    );
+
+    setText(
+        "vehicleSpeed",
+        formatNumber(location?.speed)
+    );
+
+    setText(
+        "externalVoltage",
+        formatNumber(
+            location?.externalVoltage,
+            1
+        )
+    );
+
+    setText(
+        "internalBattery",
+        formatNumber(location?.batteryLevel)
+    );
+
+    setText(
+        "gsmSignal",
+        formatNumber(location?.gsmSignal)
+    );
+
+    setText(
+        "satelliteCount",
+        formatNumber(location?.satellites)
+    );
+
+    setText(
+        "vehicleMileage",
+        formatNumber(location?.mileage, 1)
+    );
+
+    setText(
+        "batteryCharging",
+
+        location?.batteryCharging === true
+            ? "Mengisi daya"
+            : location?.batteryCharging === false
+                ? "Tidak mengisi"
+                : "-"
+    );
+
+    setText(
+        "gpsFixStatus",
+
+        location?.gpsValid === true
+            ? "Fix"
+            : location?.gpsValid === false
+                ? "Tidak valid"
+                : "-"
+    );
+
+    setText(
+        "relayStatus",
+
+        location?.engineBlocked === true
+            ? "Terkunci — status terakhir"
+            : location?.engineBlocked === false
+                ? "Terbuka — status terakhir"
+                : "Belum diketahui"
+    );
+
+    setText(
+        "locationAddress",
+
+        location?.address ||
+
+        (
+            location?.locationAvailable
+                ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+                : "Lokasi belum tersedia"
+        )
+    );
+
+    setText(
+        "locationTimestamp",
+        formatDateTime(location?.timestamp)
+    );
+
+    setText(
+        "locationAge",
+        formatAge(location?.timestamp)
+    );
+
+    setText(
+        "telemetryFreshness",
+
+        online === true
+            ? "Data terakhir diterima"
+            : "Data tersimpan, bukan kondisi real-time"
+    );
+
+    const error =
+        STATE.locationErrors.get(
+            String(STATE.vehicleId)
+        );
+
+    if (error) {
+        showMessage(
+            "dashboardDataMessage",
+            error,
+            "warning"
+        );
+    } else {
+        hideMessage(
+            "dashboardDataMessage"
+        );
+    }
+
+    renderBattery(location?.batteryLevel);
+    renderSignal(location?.gsmSignal);
+}
+
+function renderBattery(value) {
+    const element =
+        $("batteryFill");
+
+    if (!element) {
+        return;
+    }
+
+    const percent = numberOrNull(value);
+
+    element.style.width =
+        percent === null
+            ? "0%"
+            : `${Math.min(100, Math.max(0, percent))}%`;
+
+    element.style.background =
+        percent === null
+            ? "var(--muted)"
+            : percent <= 10
+                ? "var(--danger)"
+                : percent <= 20
+                    ? "var(--warning)"
+                    : "var(--success)";
+}
+
+function renderSignal(value) {
+    const container =
+        $("signalBars");
+
+    if (!container) {
+        return;
+    }
+
+    const percent = numberOrNull(value);
+
+    const bars =
+        percent === null
+            ? 0
+            : Math.min(
+                4,
+                Math.max(
+                    0,
+                    Math.ceil(percent / 25)
+                )
+            );
+
+    Array.from(
+        container.querySelectorAll("span")
+    ).forEach(
+        (element, index) => {
+            element.classList.toggle(
+                "active",
+                index < bars
+            );
+        }
+    );
+}
+
+/* =====================================================
+   17. MAP INITIALIZATION
+   ===================================================== */
+
+function initMap(key, elementId) {
+    if (STATE.maps[key]) {
+        return STATE.maps[key];
+    }
+
+    const element = $(elementId);
+
+    if (!element) {
+        return null;
+    }
+
+    if (!window.L) {
+        element.textContent =
+            "Peta belum dapat dimuat.";
+
+        return null;
+    }
+
+    const map = L.map(elementId, {
+        zoomControl: true,
+        attributionControl: true
+    }).setView(
+        CONFIG.MAP_CENTER,
+        CONFIG.MAP_DEFAULT_ZOOM
+    );
+
+    L.tileLayer(
+        CONFIG.TILE_URL,
+        {
+            attribution:
+                CONFIG.TILE_ATTRIBUTION,
+
+            maxZoom: 19
+        }
+    ).addTo(map);
+
+    STATE.maps[key] = map;
+
+    return map;
+}
+
+function destroyMaps() {
+    for (
+        const key of Object.keys(STATE.maps)
+    ) {
+        if (STATE.maps[key]) {
+            STATE.maps[key].remove();
+            STATE.maps[key] = null;
+        }
+    }
+
+    STATE.markers.dashboard.clear();
+    STATE.markers.live.clear();
+
+    STATE.history.route = null;
+    STATE.history.marker = null;
+}
+
+function refreshMapSize(key) {
+    requestAnimationFrame(() => {
+        STATE.maps[key]?.invalidateSize();
+    });
+}
+
+function markerIcon(location) {
+    const status =
+        location.online !== true
+            ? "offline"
+            : location.speed > 0
+                ? "moving"
+                : "";
+
+    return L.divIcon({
+        className: "",
+
+        html:
+            `<div class="vehicle-marker ${status}">` +
+            "▲" +
+            "</div>",
+
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+    });
+}
+
+function markerPopup(vehicle, location) {
+    const content =
+        document.createElement("div");
+
+    content.append(
+        createElement(
+            "div",
+            "map-popup-title",
+            vehicleName(vehicle)
+        ),
+
+        createElement(
+            "div",
+            "map-popup-detail",
+
+            location.online === true
+                ? "GPS Online"
+                : "Posisi terakhir"
+        ),
+
+        createElement(
+            "div",
+            "map-popup-detail",
+
+            `Kecepatan terakhir: ${
+                formatNumber(location.speed)
+            } km/jam`
+        ),
+
+        createElement(
+            "div",
+            "map-popup-detail",
+            formatDateTime(location.timestamp)
+        )
+    );
+
+    return content;
+}
+
+/* =====================================================
+   18. DASHBOARD MAP
+   ===================================================== */
+
+function renderDashboardMap(
+    forceCenter = false
+) {
+    if (
+        STATE.currentPage !== "dashboard"
+    ) {
+        return;
+    }
+
+    const map = initMap(
+        "dashboard",
+        "dashboardMap"
+    );
+
+    if (!map) {
+        return;
+    }
+
+    const vehicles =
+        STATE.vehicleScope === "all"
+            ? STATE.vehicles
+            : STATE.vehicles.filter(
+                vehicle =>
+                    String(vehicle.id) ===
+                    String(STATE.vehicleId)
+            );
+
+    const activeIds = new Set();
+    const coordinates = [];
+
+    for (const vehicle of vehicles) {
+        const id = String(vehicle.id);
+
+        const location =
+            STATE.locations.get(id);
+
+        if (!location?.locationAvailable) {
+            continue;
+        }
+
+        activeIds.add(id);
+
+        const position = [
+            location.latitude,
+            location.longitude
+        ];
+
+        coordinates.push(position);
+
+        let marker =
+            STATE.markers.dashboard.get(id);
+
+        if (!marker) {
+            marker = L.marker(
+                position,
+                {
+                    icon: markerIcon(location)
+                }
+            ).addTo(map);
+
+            marker.on(
+                "click",
+                () => {
+                    selectVehicle(vehicle.id)
+                        .catch(handleError);
+                }
+            );
+
+            STATE.markers.dashboard.set(
+                id,
+                marker
+            );
+
+            forceCenter = true;
+
+        } else {
+            marker.setLatLng(position);
+
+            marker.setIcon(
+                markerIcon(location)
+            );
+        }
+
+        marker.bindPopup(
+            markerPopup(vehicle, location)
+        );
+    }
+
+    for (
+        const [id, marker]
+        of STATE.markers.dashboard
+    ) {
+        if (!activeIds.has(id)) {
+            marker.remove();
+
+            STATE.markers.dashboard.delete(id);
+        }
+    }
+
+    if (
+        coordinates.length &&
+        forceCenter
+    ) {
+        if (coordinates.length === 1) {
+            map.setView(
+                coordinates[0],
+                CONFIG.MAP_ZOOM
+            );
+
+        } else {
+            map.fitBounds(
+                coordinates,
+                {
+                    padding: [30, 30],
+                    maxZoom: CONFIG.MAP_ZOOM
+                }
+            );
+        }
+    }
+
+    setText(
+        "dashboardMapStatus",
+
+        coordinates.length
+            ? `${coordinates.length} lokasi tersedia`
+            : "Belum ada lokasi valid"
+    );
+
+    refreshMapSize("dashboard");
+}
+
+/* =====================================================
+   19. LIVE TRACKING
+   ===================================================== */
+
+function renderLiveTracking() {
+    if (STATE.currentPage !== "live") {
+        return;
+    }
+
+    const vehicle = selectedVehicle();
+
+    const location =
+        STATE.locations.get(
+            String(STATE.vehicleId)
+        );
+
+    setText(
+        "liveVehicleName",
+        vehicle
+            ? vehicleName(vehicle)
+            : "-"
+    );
+
+    setText(
+        "liveSpeed",
+        formatNumber(location?.speed)
+    );
+
+    setText(
+        "liveDirection",
+        formatNumber(location?.direction)
+    );
+
+    setText(
+        "liveSatellites",
+        formatNumber(location?.satellites)
+    );
+
+    setText(
+        "liveVoltage",
+        formatNumber(
+            location?.externalVoltage,
+            1
+        )
+    );
+
+    setText(
+        "liveBattery",
+        formatNumber(location?.batteryLevel)
+    );
+
+    setText(
+        "liveLastUpdate",
+        formatDateTime(location?.timestamp)
+    );
+
+    setText(
+        "liveCoordinates",
+
+        location?.locationAvailable
+            ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+            : "Lokasi belum tersedia"
+    );
+
+    setText(
+        "liveConnectionStatus",
+
+        location?.online === true
+            ? "GPS Online"
+            : location?.online === false
+                ? "Offline — lokasi terakhir"
+                : "Status belum diketahui"
+    );
+
+    setDisabled(
+        "googleMapsButton",
+        !location?.locationAvailable
+    );
+
+    setDisabled(
+        "shareLocationButton",
+        !location?.locationAvailable
+    );
+
+    const map = initMap(
+        "live",
+        "liveMap"
+    );
+
+    if (!map) {
+        return;
+    }
+
+    const id = String(STATE.vehicleId);
+
+    for (
+        const [markerId, marker]
+        of STATE.markers.live
+    ) {
+        if (
+            markerId !== id ||
+            !location?.locationAvailable
+        ) {
+            marker.remove();
+
+            STATE.markers.live.delete(markerId);
+        }
+    }
+
+    if (!location?.locationAvailable) {
+        refreshMapSize("live");
+        return;
+    }
+
+    const position = [
+        location.latitude,
+        location.longitude
+    ];
+
+    let marker =
+        STATE.markers.live.get(id);
+
+    if (!marker) {
+        marker = L.marker(
+            position,
+            {
+                icon: markerIcon(location)
+            }
+        ).addTo(map);
+
+        STATE.markers.live.set(
+            id,
+            marker
+        );
+
+        map.setView(
+            position,
+            CONFIG.MAP_ZOOM
+        );
+
+    } else {
+        marker.setLatLng(position);
+
+        marker.setIcon(
+            markerIcon(location)
+        );
+
+        if (STATE.autoFollow) {
+            map.panTo(position);
+        }
+    }
+
+    marker.bindPopup(
+        markerPopup(vehicle, location)
+    );
+
+    refreshMapSize("live");
+}
+
+function getGoogleMapsUrl() {
+    const location =
+        STATE.locations.get(
+            String(STATE.vehicleId)
+        );
+
+    if (!location?.locationAvailable) {
+        return null;
+    }
+
+    return (
+        "https://www.google.com/maps/search/?api=1&query=" +
+        encodeURIComponent(
+            `${location.latitude},${location.longitude}`
+        )
+    );
+}
+
+function openGoogleMaps() {
+    const url = getGoogleMapsUrl();
+
+    if (!url) {
+        return;
+    }
+
+    window.open(
+        url,
+        "_blank",
+        "noopener,noreferrer"
+    );
+}
+
+async function shareLocation() {
+    const url = getGoogleMapsUrl();
+
+    if (!url) {
+        return;
+    }
+
+    const vehicle = selectedVehicle();
+
+    const location =
+        STATE.locations.get(
+            String(STATE.vehicleId)
+        );
+
+    const text =
+        `Lokasi terakhir ${vehicleName(vehicle)}\n` +
+        `${formatDateTime(location.timestamp)} WIB\n` +
+        url;
+
+    try {
+        if (navigator.share) {
+            await navigator.share({
+                title: "SAGAR TRACK",
+                text
+            });
+
+        } else if (navigator.clipboard) {
+            await navigator.clipboard.writeText(
+                text
+            );
+
+            toast(
+                "Lokasi disalin",
+                "Tautan lokasi siap dibagikan.",
+                "success"
+            );
+
+        } else {
+            window.prompt(
+                "Salin tautan lokasi:",
+                text
+            );
+        }
+
+    } catch (error) {
+        if (error.name !== "AbortError") {
+            toast(
+                "Gagal membagikan",
+                "Silakan gunakan Google Maps.",
+                "warning"
+            );
+        }
+    }
+}
+
+/* =====================================================
+   20. DISTANCE CALCULATION
+   ===================================================== */
+
+function distanceKm(a, b) {
+    const radians =
+        degrees => degrees * Math.PI / 180;
+
+    const lat1 = radians(a.latitude);
+    const lat2 = radians(b.latitude);
+
+    const dLat = lat2 - lat1;
+
+    const dLng = radians(
+        b.longitude - a.longitude
+    );
+
+    const value =
+        Math.sin(dLat / 2) ** 2 +
+
+        Math.cos(lat1) *
+        Math.cos(lat2) *
+        Math.sin(dLng / 2) ** 2;
+
+    return (
+        6371 * 2 *
+        Math.asin(
+            Math.sqrt(
+                Math.min(1, value)
+            )
+        )
+    );
+}
+
+function locatePhone() {
+    const location =
+        STATE.locations.get(
+            String(STATE.vehicleId)
+        );
+
+    if (!location?.locationAvailable) {
+        toast(
+            "Lokasi kendaraan belum tersedia",
+            "Tidak dapat menghitung jarak.",
+            "warning"
+        );
+
+        return;
+    }
+
+    if (!navigator.geolocation) {
+        toast(
+            "Lokasi tidak didukung",
+            "Browser tidak mendukung geolocation.",
+            "warning"
+        );
+
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        position => {
+            const phone = {
+                latitude:
+                    position.coords.latitude,
+
+                longitude:
+                    position.coords.longitude
+            };
+
+            const distance =
+                distanceKm(phone, location);
+
+            setText(
+                "phoneDistance",
+                `${formatNumber(distance, 2)} km`
+            );
+
+            toast(
+                "Jarak garis lurus",
+                `${formatNumber(distance, 2)} km dari posisi terakhir kendaraan.`,
+                "success"
+            );
+        },
+
+        () => {
+            toast(
+                "Lokasi tidak tersedia",
+                "Periksa izin lokasi browser.",
+                "warning"
+            );
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 30000
+        }
+    );
+}
+
+/* =====================================================
+   21. HISTORY NORMALIZATION
+   ===================================================== */
+
+function normalizeHistory(data) {
+    const messages = getArray(
+        data,
+        "messages",
+        "history",
+        "points"
+    );
+
+    return messages.map(message => {
+        const latitude = numberOrNull(
+            firstDefined(
+                message["position.latitude"],
+                message.latitude
+            )
+        );
+
+        const longitude = numberOrNull(
+            firstDefined(
+                message["position.longitude"],
+                message.longitude
+            )
+        );
+
+        const timestamp = numberOrNull(
+            message.timestamp
+        );
+
+        return {
+            latitude,
+            longitude,
+            timestamp,
+
+            valid: booleanOrNull(
+                firstDefined(
+                    message["position.valid"],
+                    message.gps_valid
+                )
+            ),
+
+            speed: numberOrNull(
+                firstDefined(
+                    message["position.speed"],
+                    message.speed
+                )
+            ),
+
+            ignition: booleanOrNull(
+                firstDefined(
+                    message["engine.ignition.status"],
+                    message.ignition
+                )
+            )
+        };
+
+    }).filter(
+        point =>
+            point.valid !== false &&
+            point.timestamp !== null &&
+
+            validCoordinates(
+                point.latitude,
+                point.longitude
+            )
+
+    ).sort(
+        (a, b) =>
+            a.timestamp - b.timestamp
+    );
+}
+
+/* =====================================================
+   22. HISTORY FILTER
+   ===================================================== */
+
+function jakartaInputValue(date) {
+    const parts =
+        new Intl.DateTimeFormat(
+            "en-CA",
+            {
+                timeZone: CONFIG.TIMEZONE,
+
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+
+                hour: "2-digit",
+                minute: "2-digit",
+
+                hourCycle: "h23"
+            }
+        ).formatToParts(date);
+
+    const values = {};
+
+    for (const part of parts) {
+        values[part.type] = part.value;
+    }
+
+    return (
+        `${values.year}-${values.month}-${values.day}` +
+        `T${values.hour}:${values.minute}`
+    );
+}
+
+function initializeHistoryDates() {
+    const end = new Date();
+
+    const start = new Date(
+        end.getTime() - 3600000
+    );
+
+    if (
+        $("historyFrom") &&
+        !$("historyFrom").value
+    ) {
+        $("historyFrom").value =
+            jakartaInputValue(start);
+    }
+
+    if (
+        $("historyTo") &&
+        !$("historyTo").value
+    ) {
+        $("historyTo").value =
+            jakartaInputValue(end);
+    }
+}
+
+function parseJakartaDate(value) {
+    if (!value) {
+        return NaN;
+    }
+
+    return Math.floor(
+        new Date(value + "+07:00").getTime()
+        / 1000
+    );
+}
+
+async function loadHistory(event) {
+    event?.preventDefault();
+
+    if (!STATE.vehicleId) {
+        return;
+    }
+
+    const from = parseJakartaDate(
+        $("historyFrom")?.value
+    );
+
+    const to = parseJakartaDate(
+        $("historyTo")?.value
+    );
+
+    if (
+        !Number.isFinite(from) ||
+        !Number.isFinite(to) ||
+        from >= to
+    ) {
+        showMessage(
+            "historyMessage",
+            "Rentang waktu tidak valid."
+        );
+
+        return;
+    }
+
+    if (to - from > 86400) {
+        showMessage(
+            "historyMessage",
+            "Maksimal 24 jam per permintaan riwayat."
+        );
+
+        return;
+    }
+
+    const generation =
+        STATE.sessionGeneration;
+
+    const selection =
+        STATE.selectionGeneration;
+
+    stopPlayback();
+    clearHistory();
+
+    hideMessage("historyMessage");
+
+    setDisabled(
+        "historySearchButton",
+        true
+    );
+
+    try {
+        const query =
+            new URLSearchParams({
+                from: String(from),
+                to: String(to),
+                count: "1000"
+            });
+
+        const data = await api(
+            vehiclePath("history") +
+            "?" + query.toString()
+        );
+
+        if (
+            generation !== STATE.sessionGeneration ||
+            selection !== STATE.selectionGeneration
+        ) {
+            return;
+        }
+
+        STATE.history.points =
+            normalizeHistory(data);
+
+        STATE.history.index = 0;
+
+        renderHistory();
+
+        const rawCount = getArray(
+            data,
+            "messages",
+            "history",
+            "points"
+        ).length;
+
+        if (rawCount >= 1000) {
+            showMessage(
+                "historyMessage",
+                "Batas 1.000 pesan tercapai. Persempit rentang waktu agar riwayat lebih lengkap.",
+                "warning"
+            );
+        }
+
+    } catch (error) {
+        if (error.status === 401) {
+            handleError(error);
+        } else {
+            showMessage(
+                "historyMessage",
+                friendlyError(error)
+            );
+        }
+
+    } finally {
+        setDisabled(
+            "historySearchButton",
+            false
+        );
+    }
+}
+
+/* =====================================================
+   23. HISTORY ROUTE
+   ===================================================== */
+
+function clearHistory() {
+    STATE.history.points = [];
+    STATE.history.index = 0;
+
+    STATE.history.route?.remove();
+    STATE.history.marker?.remove();
+
+    STATE.history.route = null;
+    STATE.history.marker = null;
+
+    [
+        "historyDistance",
+        "historyDuration",
+        "historyMaxSpeed",
+        "historyAvgSpeed",
+        "historyPointCount",
+        "playbackTime"
+    ].forEach(
+        id => setText(id, "-")
+    );
+
+    if ($("playbackSlider")) {
+        $("playbackSlider").value = 0;
+        $("playbackSlider").max = 0;
+    }
+}
+
+function renderHistory() {
+    const points =
+        STATE.history.points;
+
+    setText(
+        "historyPointCount",
+        points.length
+    );
+
+    if (!points.length) {
+        showMessage(
+            "historyMessage",
+            "Tidak ada titik GPS valid pada periode tersebut.",
+            "info"
+        );
+
+        return;
+    }
+
+    let distance = 0;
+
+    for (
+        let index = 1;
+        index < points.length;
+        index++
+    ) {
+        distance += distanceKm(
+            points[index - 1],
+            points[index]
+        );
+    }
+
+    const duration =
+        points[points.length - 1].timestamp -
+        points[0].timestamp;
+
+    const speeds = points
+        .map(point => point.speed)
+        .filter(
+            speed =>
+                speed !== null &&
+                speed >= 0
+        );
+
+    const maximum =
+        speeds.length
+            ? Math.max(...speeds)
+            : null;
+
+    const average =
+        speeds.length
+            ? speeds.reduce(
+                (sum, speed) => sum + speed,
+                0
+            ) / speeds.length
+            : null;
+
+    setText(
+        "historyDistance",
+        `${formatNumber(distance, 2)} km`
+    );
+
+    setText(
+        "historyDuration",
+        formatDuration(duration)
+    );
+
+    setText(
+        "historyMaxSpeed",
+        `${formatNumber(maximum)} km/jam`
+    );
+
+    setText(
+        "historyAvgSpeed",
+        `${formatNumber(average, 1)} km/jam`
+    );
+
+    const map = initMap(
+        "history",
+        "historyMap"
+    );
+
+    if (!map) {
+        return;
+    }
+
+    STATE.history.route?.remove();
+    STATE.history.marker?.remove();
+
+    const coordinates = points.map(
+        point => [
+            point.latitude,
+            point.longitude
+        ]
+    );
+
+    STATE.history.route =
+        L.polyline(
+            coordinates,
+            {
+                color: "#2563eb",
+                weight: 4,
+                opacity: 0.9
+            }
+        ).addTo(map);
+
+    STATE.history.marker =
+        L.marker(
+            coordinates[0]
+        ).addTo(map);
+
+    if (coordinates.length === 1) {
+        map.setView(
+            coordinates[0],
+            CONFIG.MAP_ZOOM
+        );
+
+    } else {
+        map.fitBounds(
+            coordinates,
+            {
+                padding: [25, 25],
+                maxZoom: 17
+            }
+        );
+    }
+
+    if ($("playbackSlider")) {
+        $("playbackSlider").max =
+            points.length - 1;
+
+        $("playbackSlider").value = 0;
+    }
+
+    updatePlaybackPosition(0);
+
+    refreshMapSize("history");
+}
+
+/* =====================================================
+   24. HISTORY PLAYBACK
+   ===================================================== */
+
+function updatePlaybackPosition(index) {
+    const points =
+        STATE.history.points;
+
+    if (!points.length) {
+        return;
+    }
+
+    index = Math.max(
+        0,
+        Math.min(
+            points.length - 1,
+            Math.floor(Number(index) || 0)
+        )
+    );
+
+    STATE.history.index = index;
+
+    const point = points[index];
+
+    STATE.history.marker?.setLatLng([
+        point.latitude,
+        point.longitude
+    ]);
+
+    if ($("playbackSlider")) {
+        $("playbackSlider").value = index;
+    }
+
+    setText(
+        "playbackTime",
+        formatDateTime(point.timestamp)
+    );
+
+    setText(
+        "playbackSpeedValue",
+        `${formatNumber(point.speed)} km/jam`
+    );
+
+    setText(
+        "playbackProgress",
+        `${index + 1} / ${points.length}`
+    );
+}
+
+function playHistory() {
+    if (
+        !STATE.history.points.length ||
+        STATE.history.playing
+    ) {
+        return;
+    }
+
+    if (
+        STATE.history.index >=
+        STATE.history.points.length - 1
+    ) {
+        updatePlaybackPosition(0);
+    }
+
+    STATE.history.playing = true;
+
+    setText(
+        "playbackStatus",
+        "Memutar"
+    );
+
+    function next() {
+        if (!STATE.history.playing) {
+            return;
+        }
+
+        const index =
+            STATE.history.index + 1;
+
+        if (
+            index >=
+            STATE.history.points.length
+        ) {
+            stopPlayback();
+            return;
+        }
+
+        updatePlaybackPosition(index);
+
+        STATE.history.timer = setTimeout(
+            next,
+
+            700 / STATE.history.speed
+        );
+    }
+
+    next();
+}
+
+function pausePlayback() {
+    clearTimeout(STATE.history.timer);
+
+    STATE.history.timer = null;
+    STATE.history.playing = false;
+
+    setText(
+        "playbackStatus",
+        "Dijeda"
+    );
+}
+
+function stopPlayback(reset = false) {
+    clearTimeout(STATE.history.timer);
+
+    STATE.history.timer = null;
+    STATE.history.playing = false;
+
+    if (reset) {
+        updatePlaybackPosition(0);
+    }
+
+    setText(
+        "playbackStatus",
+        "Berhenti"
+    );
+}
+
+/* =====================================================
+   25. VEHICLE SETTINGS
+   ===================================================== */
+
+async function loadVehicleSettings() {
+    if (!STATE.vehicleId) {
+        return;
+    }
+
+    const generation =
+        STATE.sessionGeneration;
+
+    const selection =
+        STATE.selectionGeneration;
+
+    const data = await api(
+        vehiclePath("settings")
+    );
+
+    if (
+        generation !== STATE.sessionGeneration ||
+        selection !== STATE.selectionGeneration
+    ) {
+        return;
+    }
+
+    STATE.vehicleSettings =
+        data.settings ||
+        data.data ||
+        data;
+
+    renderTrackingModes();
+    renderPowerSettings();
+}
+
+function renderTrackingModes() {
+    const tracking =
+        STATE.vehicleSettings?.tracking_modes ||
+        {};
+
+    const active =
+        tracking.active_mode || null;
+
+    $$("[data-tracking-mode]").forEach(
+        button => {
+            button.classList.toggle(
+                "active",
+
+                button.dataset.trackingMode ===
+                    active
+            );
+
+            button.disabled = true;
+        }
+    );
+
+    setText(
+        "activeTrackingMode",
+        active
+            ? active.toUpperCase()
+            : "-"
+    );
+
+    setText(
+        "actualTrackingInterval",
+        formatInterval(
+            tracking.actual_interval
+        )
+    );
+
+    setText(
+        "desiredTrackingInterval",
+        formatInterval(
+            tracking.desired_interval
+        )
+    );
+
+    setText(
+        "trackingCommandStatus",
+        tracking.command_status || "-"
+    );
+
+    setText(
+        "quickTrackingStatus",
+        "Kontrol interval belum diaktifkan"
+    );
+}
+
+function renderPowerSettings() {
+    const settings =
+        STATE.vehicleSettings?.power_settings ||
+        {};
+
+    const fields = {
+        ignitionOnDelay:
+            "ignition_on_delay",
+
+        ignitionOnInterval:
+            "ignition_on_interval",
+
+        ignitionOffDelay:
+            "ignition_off_delay",
+
+        ignitionOffInterval:
+            "ignition_off_interval",
+
+        park10Interval:
+            "park_10min_interval",
+
+        park30Interval:
+            "park_30min_interval",
+
+        park1HourInterval:
+            "park_1hour_interval",
+
+        park2HourInterval:
+            "park_2hour_interval",
+
+        lowVoltageInterval:
+            "low_voltage_interval",
+
+        suspiciousMotionInterval:
+            "suspicious_motion_interval",
+
+        powerCutInterval:
+            "power_cut_interval",
+
+        criticalBatteryInterval:
+            "critical_battery_interval",
+
+        lowVoltageThreshold:
+            "low_voltage_threshold",
+
+        criticalVoltageThreshold:
+            "critical_voltage_threshold",
+
+        lowBatteryPercent:
+            "low_battery_percent",
+
+        criticalBatteryPercent:
+            "critical_battery_percent"
+    };
+
+    for (
+        const [id, key]
+        of Object.entries(fields)
+    ) {
+        const element = $(id);
+
+        if (!element) {
+            continue;
+        }
+
+        if (
+            ["INPUT", "SELECT"]
+                .includes(element.tagName)
+        ) {
+            element.value =
+                settings[key] ?? "";
+
+            element.disabled = true;
+
+        } else {
+            element.textContent =
+                settings[key] ?? "-";
+        }
+    }
+
+    if ($("autoPowerManagement")) {
+        $("autoPowerManagement").checked =
+            booleanOrNull(
+                settings.auto_enabled
+            ) === true;
+
+        $("autoPowerManagement").disabled =
+            true;
+    }
+}
+
+/* =====================================================
+   26. SECURITY
+   ===================================================== */
+
+async function loadSecurity() {
+    if (!STATE.vehicleId) {
+        return;
+    }
+
+    const generation =
+        STATE.sessionGeneration;
+
+    const selection =
+        STATE.selectionGeneration;
+
+    const [security, relay] =
+        await Promise.all([
+            api(vehiclePath("security")),
+
+            api(vehiclePath("relay-logs"))
+        ]);
+
+    if (
+        generation !== STATE.sessionGeneration ||
+        selection !== STATE.selectionGeneration
+    ) {
+        return;
+    }
+
+    STATE.securityEvents = getArray(
+        security,
+        "events",
+        "security_events"
+    );
+
+    STATE.relayLogs = getArray(
+        relay,
+        "logs",
+        "relay_logs"
+    );
+
+    renderSecurity();
+}
+
+function renderSecurity() {
+    const location =
+        STATE.locations.get(
+            String(STATE.vehicleId)
+        );
+
+    const blocked =
+        location?.engineBlocked;
+
+    setText(
+        "securityRelayStatus",
+
+        blocked === true
+            ? "Terkunci — status terakhir"
+            : blocked === false
+                ? "Terbuka — status terakhir"
+                : "Belum diketahui"
+    );
+
+    setText(
+        "securityPowerAlarm",
+
+        location?.powerCutAlarm === true
+            ? "Alarm pemutusan daya tercatat"
+            : location?.powerCutAlarm === false
+                ? "Tidak ada alarm pada data terakhir"
+                : "Belum diketahui"
+    );
+
+    setText(
+        "securityExternalVoltage",
+        `${formatNumber(location?.externalVoltage, 1)} V`
+    );
+
+    setText(
+        "securityBatteryLevel",
+        `${formatNumber(location?.batteryLevel)}%`
+    );
+
+    setDisabled("relayLockButton", true);
+    setDisabled("relayUnlockButton", true);
+
+    renderEvents(
+        "securityEventList",
+        STATE.securityEvents,
+        "Belum ada kejadian keamanan"
+    );
+
+    renderEvents(
+        "relayLogList",
+        STATE.relayLogs,
+        "Belum ada riwayat kontrol relay"
+    );
+}
+
+function renderEvents(
+    id,
+    events,
+    emptyTitle
+) {
+    const container = $(id);
+
+    if (!container) {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (!events.length) {
+        showEmpty(
+            id,
+            emptyTitle,
+            "Data akan ditampilkan setelah tersedia."
+        );
+
+        return;
+    }
+
+    for (const event of events) {
+        const severity =
+            ["warning", "critical", "success"]
+                .includes(event.severity)
+                ? event.severity
+                : "";
+
+        const item = createElement(
+            "div",
+            "event-item"
+        );
+
+        const icon = createElement(
+            "div",
+            `event-icon ${severity}`,
+            severity === "critical"
+                ? "!"
+                : "•"
+        );
+
+        const content = createElement(
+            "div",
+            "event-content"
+        );
+
+        content.append(
+            createElement(
+                "div",
+                "event-title",
+
+                event.title ||
+                event.event_type ||
+                event.action ||
+                "Kejadian"
+            ),
+
+            createElement(
+                "div",
+                "event-description",
+
+                event.description ||
+                event.response_message ||
+                event.command_status ||
+                ""
+            ),
+
+            createElement(
+                "div",
+                "event-time",
+
+                formatDateTime(
+                    event.event_timestamp ||
+                    event.created_at
+                )
+            )
+        );
+
+        item.append(icon, content);
+
+        container.appendChild(item);
+    }
+}
+
+/* =====================================================
+   27. INTERNET AND QUOTA
+   ===================================================== */
+
+async function loadInternet() {
+    if (!STATE.vehicleId) {
+        return;
+    }
+
+    const generation =
+        STATE.sessionGeneration;
+
+    const selection =
+        STATE.selectionGeneration;
+
+    const data = await api(
+        vehiclePath("internet")
+    );
+
+    if (
+        generation !== STATE.sessionGeneration ||
+        selection !== STATE.selectionGeneration
+    ) {
+        return;
+    }
+
+    STATE.internet =
+        data.internet ||
+        data.data ||
+        data;
+
+    renderInternet();
+}
+
+function renderInternet() {
+    const data = STATE.internet || {};
+
+    const sim =
+        data.sim ||
+        data.sim_card ||
+        {};
+
+    setText(
+        "simOperator",
+        sim.operator || "-"
+    );
+
+    setText(
+        "simPhoneNumber",
+        sim.phone_number || "Belum diisi"
+    );
+
+    setText(
+        "simIccid",
+        sim.iccid || "-"
+    );
+
+    setText(
+        "simActiveUntil",
+        formatDateTime(sim.active_until)
+    );
+
+    const remaining = numberOrNull(
+        data.remaining_quota_mb
+    );
+
+    setText(
+        "remainingQuota",
+
+        remaining === null
+            ? "Belum dihitung"
+            : formatNumber(remaining, 2)
+    );
+
+    setText(
+        "quotaDataSource",
+
+        remaining === null
+            ? "Perhitungan kuota belum aktif"
+            : "Estimasi, bukan saldo operator"
+    );
+
+    const packages = getArray(
+        data,
+        "packages",
+        "data_packages"
+    );
+
+    renderPackages(packages);
+
+    const usage = getArray(
+        data,
+        "usage",
+        "data_usage"
+    );
+
+    renderUsage(usage);
+}
+
+function renderPackages(packages) {
+    const container =
+        $("packageList");
+
+    if (!container) {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (!packages.length) {
+        showEmpty(
+            "packageList",
+            "Belum ada paket internet",
+            "Paket akan ditampilkan setelah tercatat."
+        );
+
+        return;
+    }
+
+    for (const item of packages) {
+        const row = createElement(
+            "div",
+            "package-item"
+        );
+
+        const content =
+            createElement("div", "flex-1");
+
+        content.append(
+            createElement(
+                "div",
+                "package-name",
+
+                item.package_name ||
+                "Paket Internet"
+            ),
+
+            createElement(
+                "div",
+                "package-detail",
+
+                `${formatNumber(item.quota_mb)} MB · ${formatMoney(item.price)}`
+            ),
+
+            createElement(
+                "div",
+                "package-detail",
+
+                `Berakhir: ${formatDateTime(item.expires_at)}`
+            )
+        );
+
+        const expired =
+            numberOrNull(item.expires_at) !== null &&
+            Number(item.expires_at) <= nowSeconds();
+
+        const active =
+            booleanOrNull(item.is_active) === true &&
+            !expired;
+
+        row.append(
+            content,
+
+            makeBadge(
+                expired
+                    ? "Kedaluwarsa"
+                    : active
+                        ? "Aktif"
+                        : "Tidak aktif",
+
+                active
+                    ? "online"
+                    : "offline"
+            )
+        );
+
+        container.appendChild(row);
+    }
+}
+
+function renderUsage(usage) {
+    const dateParts =
+        new Intl.DateTimeFormat(
+            "en-CA",
+            {
+                timeZone: CONFIG.TIMEZONE,
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }
+        ).formatToParts(new Date());
+
+    const parts = {};
+
+    for (const part of dateParts) {
+        parts[part.type] = part.value;
+    }
+
+    const today =
+        `${parts.year}-${parts.month}-${parts.day}`;
+
+    const todayDate =
+        new Date(today + "T00:00:00Z");
+
+    const monday =
+        new Date(todayDate);
+
+    monday.setUTCDate(
+        monday.getUTCDate() -
+        ((monday.getUTCDay() + 6) % 7)
+    );
+
+    const weekStart =
+        monday.toISOString().slice(0, 10);
+
+    const monthStart =
+        today.slice(0, 7) + "-01";
+
+    function totalSince(start) {
+        const rows = usage.filter(
+            row =>
+                row.usage_date >= start &&
+                row.usage_date <= today
+        );
+
+        if (!rows.length) {
+            return null;
+        }
+
+        return rows.reduce(
+            (total, row) =>
+                total +
+                (
+                    numberOrNull(
+                        row.estimated_bytes
+                    ) || 0
+                ),
+            0
+        );
+    }
+
+    setText(
+        "dataUsageToday",
+        formatBytes(totalSince(today))
+    );
+
+    setText(
+        "dataUsageWeek",
+        formatBytes(totalSince(weekStart))
+    );
+
+    setText(
+        "dataUsageMonth",
+        formatBytes(totalSince(monthStart))
+    );
+}
+
+/* =====================================================
+   28. NOTIFICATIONS
+   ===================================================== */
+
+async function loadNotifications() {
+    const generation =
+        STATE.sessionGeneration;
+
+    const data = await api(
+        "/api/notifications"
+    );
+
+    if (
+        generation !== STATE.sessionGeneration
+    ) {
+        return;
+    }
+
+    STATE.notifications = getArray(
+        data,
+        "notifications",
+        "items"
+    );
+
+    renderNotifications();
+    renderSummary();
+}
+
+function renderNotifications() {
+    const unread =
+        STATE.notifications.filter(
+            notification =>
+                booleanOrNull(
+                    notification.is_read
+                ) !== true
+        ).length;
+
+    setText(
+        "notificationCount",
+        unread
+    );
+
+    setHidden(
+        "notificationDot",
+        unread === 0
+    );
+
+    const container =
+        $("notificationList");
+
+    if (!container) {
+        return;
+    }
+
+    container.replaceChildren();
+
+    if (!STATE.notifications.length) {
+        showEmpty(
+            "notificationList",
+            "Belum ada notifikasi",
+            "Pemberitahuan akan muncul setelah tersedia."
+        );
+
+        return;
+    }
+
+    for (
+        const notification
+        of STATE.notifications
+    ) {
+        const read =
+            booleanOrNull(
+                notification.is_read
+            ) === true;
+
+        const item = createElement(
+            "div",
+
+            "notification-item" +
+            (read ? "" : " unread")
+        );
+
+        const content = createElement(
+            "div",
+            "notification-content"
+        );
+
+        content.append(
+            createElement(
+                "div",
+                "notification-title",
+
+                notification.title ||
+                "Notifikasi"
+            ),
+
+            createElement(
+                "div",
+                "notification-message",
+
+                notification.message || ""
+            ),
+
+            createElement(
+                "div",
+                "notification-time",
+
+                formatDateTime(
+                    notification.event_timestamp ||
+                    notification.created_at
+                )
+            )
+        );
+
+        item.appendChild(content);
+
+        if (!read) {
+            const button = createElement(
+                "button",
+                "btn btn-secondary btn-sm",
+                "Baca"
+            );
+
+            button.type = "button";
+
+            button.addEventListener(
+                "click",
+                async () => {
+                    button.disabled = true;
+
+                    try {
+                        await markNotificationRead(
+                            notification.id
+                        );
+
+                    } catch (error) {
+                        handleError(error);
+
+                        button.disabled = false;
+                    }
+                }
+            );
+
+            item.appendChild(button);
+        }
+
+        container.appendChild(item);
+    }
+}
+
+async function markNotificationRead(id) {
+    await api(
+        `/api/notifications/${encodeURIComponent(id)}/read`,
+        {
+            method: "POST"
+        }
+    );
+
+    await loadNotifications();
+}
+
+/* =====================================================
+   29. SETTINGS PAGE
+   ===================================================== */
+
+function renderAccountSettings() {
+    setText(
+        "accountUsername",
+        STATE.user?.username || "-"
+    );
+
+    setText(
+        "accountEmail",
+        STATE.user?.email || "Belum diisi"
+    );
+
+    setText(
+        "accountTimezone",
+        CONFIG.TIMEZONE
+    );
+
+    setText(
+        "settingsAppVersion",
+        CONFIG.VERSION
+    );
+
+    const vehicle = selectedVehicle();
+
+    setText(
+        "settingsVehicleName",
+        vehicle
+            ? vehicleName(vehicle)
+            : "-"
+    );
+
+    setText(
+        "settingsDeviceId",
+        vehicle?.flespi_device_id || "-"
+    );
+
+    setText(
+        "settingsImei",
+        vehicle?.imei || "-"
+    );
+
+    setText(
+        "settingsDeviceModel",
+        vehicle?.device_model || "-"
+    );
+
+    setText(
+        "settingsFirmware",
+        vehicle?.firmware || "-"
+    );
+
+    setText(
+        "settingsServerHost",
+        vehicle?.server_host || "-"
+    );
+
+    setText(
+        "settingsServerPort",
+        vehicle?.server_port || "-"
+    );
+
+    setText(
+        "settingsApn",
+        vehicle?.apn || "-"
+    );
+}
+
+function switchSettingsTab(tab) {
+    $$("[data-settings-tab]").forEach(
+        button => {
+            button.classList.toggle(
+                "active",
+
+                button.dataset.settingsTab === tab
+            );
+        }
+    );
+
+    $$("[data-settings-panel]").forEach(
+        panel => {
+            panel.hidden =
+                panel.dataset.settingsPanel !== tab;
+        }
+    );
+}
+
+/* =====================================================
+   30. PAGE NAVIGATION
+   ===================================================== */
+
+const PAGE_TITLES = {
+    dashboard: "Dashboard",
+    live: "Live Tracking",
+    history: "Riwayat Perjalanan",
+    security: "Keamanan",
+    internet: "Internet & Kuota",
+    notifications: "Notifikasi",
+    settings: "Pengaturan"
+};
+
+async function navigate(page) {
+    if (
+        !Object.prototype.hasOwnProperty.call(
+            PAGE_TITLES,
+            page
+        )
+    ) {
+        page = "dashboard";
+    }
+
+    if (page !== "history") {
+        stopPlayback();
+    }
+
+    STATE.currentPage = page;
+
+    $$("[data-page]").forEach(
+        section => {
+            section.hidden =
+                section.dataset.page !== page;
+        }
+    );
+
+    $$("[data-nav]").forEach(
+        button => {
+            const active =
+                button.dataset.nav === page;
+
+            button.classList.toggle(
+                "active",
+                active
+            );
+
+            if (active) {
+                button.setAttribute(
+                    "aria-current",
+                    "page"
+                );
+            } else {
+                button.removeAttribute(
+                    "aria-current"
+                );
+            }
+        }
+    );
+
+    setText(
+        "topbarTitle",
+        PAGE_TITLES[page]
+    );
+
+    closeSidebar();
+
+    window.scrollTo({
+        top: 0,
+        behavior: "instant"
+    });
+
+    await loadCurrentPageData();
+}
+
+async function loadCurrentPageData() {
+    try {
+        switch (STATE.currentPage) {
+
+            case "dashboard":
+                renderSummary();
+                renderVehicleList();
+                renderVehicleDetails();
+
+                renderDashboardMap(true);
+
+                await refreshLocations();
+
+                if (STATE.vehicleId) {
+                    await Promise.allSettled([
+                        loadVehicleSettings(),
+                        loadInternet()
+                    ]);
+                }
+
+                break;
+
+            case "live":
+                renderLiveTracking();
+
+                await refreshLocations();
+
+                refreshMapSize("live");
+
+                break;
+
+            case "history":
+                initializeHistoryDates();
+
+                initMap(
+                    "history",
+                    "historyMap"
+                );
+
+                refreshMapSize("history");
+
+                break;
+
+            case "security":
+                await loadSecurity();
+
+                break;
+
+            case "internet":
+                await loadInternet();
+
+                break;
+
+            case "notifications":
+                await loadNotifications();
+
+                break;
+
+            case "settings":
+                renderAccountSettings();
+                renderVehicleManagement();
+
+                await loadVehicleSettings();
+
+                break;
+        }
+
+    } catch (error) {
+        handleError(error);
+    }
+}
+
+/* =====================================================
+   31. AUTO REFRESH
+   ===================================================== */
+
+function startAutoRefresh() {
+    stopAutoRefresh();
+
+    STATE.refreshTimer = setInterval(
+        async () => {
+            if (
+                !getSession() ||
+                document.hidden
+            ) {
+                return;
+            }
+
+            try {
+                if (
+                    ["dashboard", "live", "security"]
+                        .includes(STATE.currentPage)
+                ) {
+                    await refreshLocations();
+                }
+
+                if (
+                    STATE.currentPage === "security"
+                ) {
+                    renderSecurity();
+                }
+
+                await loadNotifications();
+
+            } catch (error) {
+                handleError(error);
+            }
+        },
+
+        STATE.refreshSeconds * 1000
+    );
+}
+
+function stopAutoRefresh() {
+    clearInterval(STATE.refreshTimer);
+
+    STATE.refreshTimer = null;
+}
+
+async function manualRefresh() {
+    try {
+        await loadCurrentPageData();
+
+        toast(
+            "Pembaruan selesai",
+            "Permintaan pembaruan data telah diproses.",
+            "info"
+        );
+
+    } catch (error) {
+        handleError(error);
+    }
+}
+
+/* =====================================================
+   32. SIDEBAR
+   ===================================================== */
+
+function openSidebar() {
+    $("sidebar")?.classList.add(
+        "open"
+    );
+
+    $("sidebarOverlay")?.classList.add(
+        "active"
+    );
+
+    $("mobileMenuButton")?.setAttribute(
+        "aria-expanded",
+        "true"
+    );
+}
+
+function closeSidebar() {
+    $("sidebar")?.classList.remove(
+        "open"
+    );
+
+    $("sidebarOverlay")?.classList.remove(
+        "active"
+    );
+
+    $("mobileMenuButton")?.setAttribute(
+        "aria-expanded",
+        "false"
+    );
+}
+
+function toggleSidebar() {
+    if (
+        $("sidebar")?.classList.contains(
+            "open"
+        )
+    ) {
+        closeSidebar();
+    } else {
+        openSidebar();
+    }
+}
+
+/* =====================================================
+   33. FEATURES NOT YET ENABLED
+   ===================================================== */
+
+function unavailable(feature) {
+    toast(
+        feature,
+
+        "Fitur belum diaktifkan pada backend. Tidak ada perubahan yang dikirim ke perangkat.",
+
+        "info"
+    );
+}
+
+function disablePendingControls() {
+    [
+        "addVehicleButton",
+        "editVehicleButton",
+        "deleteVehicleButton",
+
+        "relayLockButton",
+        "relayUnlockButton",
+
+        "quickTrackingButton",
+
+        "savePowerSettingsButton",
+        "saveVehicleSettingsButton",
+        "saveNotificationSettingsButton",
+
+        "addGeofenceButton",
+        "addPackageButton",
+        "adjustQuotaButton",
+
+        "connectTelegramButton",
+        "changePasswordButton",
+        "changeRelayPinButton"
+    ].forEach(
+        id => setDisabled(id, true)
+    );
+
+    $$("[data-tracking-mode]").forEach(
+        button => {
+            button.disabled = true;
+        }
+    );
+}
+
+/* =====================================================
+   34. EVENT BINDINGS
+   ===================================================== */
+
+function bindEvents() {
+    bind(
+        "loginForm",
+        "submit",
+        login
+    );
+
+    bind(
+        "togglePassword",
+        "click",
+        togglePassword
+    );
+
+    bind(
+        "logoutButton",
+        "click",
+        logout
+    );
+
+    bind(
+        "themeButton",
+        "click",
+        toggleTheme
+    );
+
+    bind(
+        "themeSelect",
+        "change",
+        event => saveTheme(
+            event.target.value
+        )
+    );
+
+    bind(
+        "mobileMenuButton",
+        "click",
+        toggleSidebar
+    );
+
+    bind(
+        "sidebarOverlay",
+        "click",
+        closeSidebar
+    );
+
+    bind(
+        "vehicleSelector",
+        "change",
+        event => {
+            selectVehicle(
+                event.target.value
+            ).catch(handleError);
+        }
+    );
+
+    bind(
+        "vehicleSearch",
+        "input",
+        renderVehicleList
+    );
+
+    bind(
+        "refreshButton",
+        "click",
+        manualRefresh
+    );
+
+    bind(
+        "notificationButton",
+        "click",
+        () => navigate(
+            "notifications"
+        )
+    );
+
+    bind(
+        "dashboardMapCenter",
+        "click",
+        () => renderDashboardMap(true)
+    );
+
+    bind(
+        "googleMapsButton",
+        "click",
+        openGoogleMaps
+    );
+
+    bind(
+        "shareLocationButton",
+        "click",
+        shareLocation
+    );
+
+    bind(
+        "locatePhoneButton",
+        "click",
+        locatePhone
+    );
+
+    bind(
+        "autoFollow",
+        "change",
+        event => {
+            STATE.autoFollow =
+                event.target.checked;
+        }
+    );
+
+    bind(
+        "historyFilterForm",
+        "submit",
+        loadHistory
+    );
+
+    bind(
+        "playbackPlay",
+        "click",
+        playHistory
+    );
+
+    bind(
+        "playbackPause",
+        "click",
+        pausePlayback
+    );
+
+    bind(
+        "playbackStop",
+        "click",
+        () => stopPlayback(true)
+    );
+
+    bind(
+        "playbackSlider",
+        "input",
+        event => {
+            updatePlaybackPosition(
+                event.target.value
+            );
+        }
+    );
+
+    bind(
+        "playbackSpeed",
+        "change",
+        event => {
+            STATE.history.speed =
+                Math.max(
+                    0.25,
+
+                    Math.min(
+                        10,
+
+                        Number(
+                            event.target.value
+                        ) || 1
+                    )
+                );
+        }
+    );
+
+    $$("[data-nav]").forEach(
+        button => {
+            button.addEventListener(
+                "click",
+
+                () => navigate(
+                    button.dataset.nav
+                )
+            );
+        }
+    );
+
+    $$("[data-settings-tab]").forEach(
+        button => {
+            button.addEventListener(
+                "click",
+
+                () => switchSettingsTab(
+                    button.dataset.settingsTab
+                )
+            );
+        }
+    );
+
+    document.addEventListener(
+        "keydown",
+
+        event => {
+            if (event.key === "Escape") {
+                closeSidebar();
+            }
+        }
+    );
+
+    document.addEventListener(
+        "visibilitychange",
+
+        () => {
+            if (
+                !document.hidden &&
+                getSession() &&
+                STATE.user
+            ) {
+                refreshLocations()
+                    .catch(handleError);
+            }
+        }
+    );
+
+    window.matchMedia(
+        "(prefers-color-scheme: dark)"
+    ).addEventListener(
+        "change",
+
+        () => {
+            if (STATE.theme === "system") {
+                applyTheme("system");
+            }
+        }
+    );
+
+    window.addEventListener(
+        "resize",
+
+        () => {
+            for (
+                const key
+                of Object.keys(STATE.maps)
+            ) {
+                refreshMapSize(key);
+            }
+        }
+    );
+}
+
+/* =====================================================
+   35. INITIALIZATION
+   ===================================================== */
+
+async function initialize() {
+    if (STATE.initialized) {
+        return;
+    }
+
+    STATE.initialized = true;
+
+    loadTheme();
+
+    bindEvents();
+
+    disablePendingControls();
+
+    startClock();
+
+    setText(
+        "appVersion",
+        `Version ${CONFIG.VERSION}`
+    );
+
+    initializeHistoryDates();
+
+    await restoreSession();
+}
+
+if (
+    document.readyState === "loading"
+) {
+    document.addEventListener(
+        "DOMContentLoaded",
+
+        () => {
+            initialize()
+                .catch(handleError);
+        }
+    );
+
+} else {
+    initialize()
+        .catch(handleError);
+}
+
+/* =====================================================
+   END OF SAGAR TRACK APPLICATION
+   VERSION 1.1.0
+   ===================================================== */
