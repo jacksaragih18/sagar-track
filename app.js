@@ -9,7 +9,7 @@
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.1.0",
+    VERSION: "1.2.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -60,7 +60,7 @@ const STATE = {
 
     currentPage: "dashboard",
 
-    theme: "system",
+    theme: "dark",
 
     refreshSeconds: CONFIG.REFRESH_SECONDS,
 
@@ -860,7 +860,7 @@ function loadTheme() {
             STATE.theme = stored;
         }
     } catch {
-        STATE.theme = "system";
+        STATE.theme = "dark";
     }
 
     applyTheme(STATE.theme);
@@ -2349,7 +2349,9 @@ function initMap(key, elementId) {
             attribution:
                 CONFIG.TILE_ATTRIBUTION,
 
-            maxZoom: 19
+            maxZoom: 19,
+            referrerPolicy: "strict-origin-when-cross-origin",
+            className: "sagar-map-tiles"
         }
     ).addTo(map);
 
