@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.4.0
+   VERSION 1.5.0
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.4.0
+   VERSION 1.5.0
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3784,3 +3784,8 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #alertRows legend{font-weight:600;padding:0 5px}
 #alertRows label{display:flex;align-items:center;gap:6px;font-size:14px}
 #alertRows input[type=number]{width:96px}
+
+#timerNote,#timerDate,#quickTrackingStatus{display:block;margin:10px 0;line-height:1.5;overflow-wrap:anywhere}
+#syncTimer{border:1px solid var(--border);color:var(--text);background:var(--surface-secondary)}
+#actualTrackingInterval,#desiredTrackingInterval,#trackingCommandStatus{text-align:right;overflow-wrap:anywhere}
+@media(min-width:769px){.tracking-mode-grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}}

@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.4.0
+   VERSION 1.5.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.4.0",
+    VERSION: "1.5.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -575,7 +575,7 @@ async function api(
 
     const timeout = setTimeout(
         () => controller.abort(),
-        CONFIG.REQUEST_TIMEOUT
+        options.timeout || CONFIG.REQUEST_TIMEOUT
     );
 
     try {
@@ -3520,6 +3520,7 @@ async function loadVehicleSettings() {
 
     renderTrackingModes();
     renderEditors();
+    pollTimer();
 }
 
 function renderTrackingModes() {
@@ -3529,7 +3530,7 @@ function renderTrackingModes() {
 
     document.querySelectorAll("[data-tracking-mode] small").forEach(el=>{
         const mode=el.parentElement.dataset.trackingMode;
-        if(mode!=="auto") el.textContent=formatInterval(tracking[mode+"_interval"]);
+        if(mode!=="auto" && mode!=="custom") el.textContent=formatInterval(tracking[mode+"_interval"]);
     });
     const active =
         tracking.active_mode || null;
@@ -3554,31 +3555,80 @@ function renderTrackingModes() {
             : "-"
     );
 
-    setText(
-        "actualTrackingInterval",
-        formatInterval(
-            tracking.actual_interval
-        )
-    );
-
-    setText(
-        "desiredTrackingInterval",
-        formatInterval(
-            tracking.desired_interval
-        )
-    );
-
-    setText(
-        "trackingCommandStatus",
-        tracking.command_status || "-"
-    );
-
-    setText(
-        "quickTrackingStatus",
-        "Ubah preferensi di Pengaturan → Tracking. Perintah ke GPS belum aktif."
-    );
+    paintTimer();
 }
-
+let timerBusy=false, timerState=null, timerSeq=0, timerClock=false, timerOffset=0;
+const modeNames={auto:'Auto',max:'Max',normal:'Normal',medium:'Medium',custom:'Custom',quick:'Quick'};
+function pairLabel(a,b){return a==null?'Belum dibaca':'ON '+a+' dtk · OFF '+b+' dtk'}
+function paintTimer(){
+    const r=timerState, quick=!!r?.expires, pending=timerBusy||r?.phase==='pending';
+    const disabled=pending||!STATE.vehicleSettings?.tracking_modes||!r;
+    const phases={verified:'Sesuai hasil TIMER#',read:'Sudah dibaca',pending:'Menunggu GPS…',failed:'Pembacaan gagal',uncertain:'Perlu baca ulang',mismatch:'Berbeda dari target',restore_pending:'Pemulihan tertunda',unknown:'Belum disinkronkan'};
+    setText('actualTrackingInterval',pairLabel(r?.actual_on,r?.actual_off));
+    setText('desiredTrackingInterval',r?.target_on?pairLabel(r.target_on,r.target_off):'—');
+    setText('trackingCommandStatus',timerBusy?'Menunggu GPS…':phases[r?.phase]||'Belum disinkronkan');
+    setText('timerDate',r?.checked?'Dibaca '+new Date(r.checked*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB':'Belum ada hasil TIMER#');
+    $$('[data-tracking-mode]').forEach(b=>{b.disabled=disabled||quick; b.onclick=()=>executeTimer(b.dataset.trackingMode)});
+    $('syncTimer').disabled=pending||!STATE.vehicleSettings;
+    $('syncTimer').onclick=()=>executeTimer('sync');
+    $('quickTrackingButton').disabled=disabled||(!quick&&!timerClock);
+    $('quickTrackingButton').textContent=quick?'Pulihkan sekarang':'Quick Tracking';
+    $('quickTrackingButton').onclick=()=>executeTimer(quick?'restore':'quick');
+    const left=Math.max(0,Math.ceil((r?.expires||0)-Date.now()/1000-timerOffset));
+    setText('quickTrackingStatus',quick?(left?'Quick • '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Menunggu pemulihan otomatis…')+(!timerClock?' • Cron belum aktif, pulihkan manual.':''):timerClock?'Pemulihan otomatis pada pemeriksaan Cron setelah waktu habis.':'Quick menunggu Cron Cloudflare.');
+}
+async function pollTimer(){
+    if(!STATE.vehicleId||timerBusy||!STATE.vehicleSettings) return;
+    const seq=++timerSeq,selection=STATE.selectionGeneration,session=STATE.sessionGeneration;
+    try{
+        const data=await api(vehiclePath('timer'));
+        if(seq!==timerSeq||selection!==STATE.selectionGeneration||session!==STATE.sessionGeneration)return;
+        if(!data.success||!data.server_time)throw Error('Periksa versi Worker.');
+        timerState=data.timer||{phase:'unknown'};
+        timerClock=data.clock;
+        timerOffset=data.server_time-Date.now()/1000;
+        paintTimer();
+    }catch(err){
+        if(seq===timerSeq){
+            timerClock=false;
+            paintTimer();
+            setText('timerNote','Status belum diperbarui. Periksa Worker dan migrasi D1.');
+        }
+    }
+}
+async function executeTimer(op){
+    if(timerBusy||!STATE.vehicleSettings)return;
+    const {tracking_modes:t,power_settings:p}=STATE.vehicleSettings;
+    const x=op==='quick'?t.quick_interval:t[op+'_interval'];
+    const pair=op==='custom'?[t.custom_on_interval,t.custom_off_interval]:op==='auto'?[p?.ignition_on_interval,p?.ignition_off_interval]:[x,x];
+    if(op!=='sync'&&!confirm(op==='restore'?'Kembalikan interval GPS sebelum Quick?':
+        'Terapkan '+modeNames[op]+' ke GPS TRACK-NMAX?\n'+pairLabel(...pair)+(op==='quick'?' selama '+t.quick_duration+' detik. Pemulihan mengikuti Cron.':'')))return;
+    const sel=STATE.selectionGeneration,session=STATE.sessionGeneration;
+    const same=()=>sel===STATE.selectionGeneration&&session===STATE.sessionGeneration;
+    timerBusy=true;timerSeq++;paintTimer();setText('timerNote','Menghubungi EC33…');
+    try{
+        const result=await api(vehiclePath('timer'),{method:'POST',body:{op,expected:[...pair,op==='quick'?t.quick_duration:0]},timeout:75000});
+        if(!same())return;
+        if(result.match&&modeNames[op]&&op!=='quick'){
+            t.active_mode=op;
+            renderTrackingModes();
+        }
+        setText('timerNote',!result.match?'Nilai GPS berbeda dari target.':op==='sync'?'Interval dibaca dari GPS.':result.changed?'Interval terverifikasi.':'Interval sudah sesuai. Tidak perlu menulis ulang.');
+    }catch(e){
+        if(same()){
+            setText('timerNote',e.message);
+            if(e.status===401)handleError(e);
+        }
+    }finally{timerBusy=false;paintTimer();await pollTimer()}
+}
+let timerCounter=0;
+setInterval(()=>{
+    if(STATE.currentPage!=='dashboard'||!STATE.vehicleSettings||document.hidden)return;
+    if(timerState?.expires)paintTimer();
+    if(++timerCounter>=(timerState?.expires||timerState?.phase==='pending'?5:60)){
+        timerCounter=0;pollTimer();
+    }
+},1000);
 
 const alertNames = {
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
@@ -3595,6 +3645,9 @@ const alertNames = {
 const panels = {tracking_modes:"tracking",power_settings:"power",notification_settings:"alerts"};
 let settingsRevision = 0;
 function resetEditors(){
+    timerState=null; timerClock=false; timerSeq++;
+    setText("timerNote","");
+    paintTimer();
     settingsRevision++;
     for(const tab of Object.values(panels)){
         const panel=document.querySelector('[data-settings-panel="'+tab+'"]');
@@ -5118,5 +5171,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.4.0
+   VERSION 1.5.0
    ===================================================== */

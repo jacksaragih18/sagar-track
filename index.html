@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.4.0">
+    <link rel="stylesheet" href="./style.css?v=1.5.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.4.0"></script>
+    <script defer src="./app.js?v=1.5.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.4.0
+                Version 1.5.0
 
             </div>
 
@@ -805,7 +805,7 @@
 
                         </div>
 
-                        <div class="tracking-mode-grid">
+                        <p class="text-muted">Pilih mode untuk menerapkan interval ke EC33. Auto memakai interval kontak ON dan OFF dari Power Management.</p><div class="tracking-mode-grid">
 
                             <button class="mode-button"
                                     data-tracking-mode="auto"
@@ -847,13 +847,14 @@
 
                             </button>
 
+                        <button class="mode-button" data-tracking-mode="custom" disabled><strong>CUSTOM</strong><small>ON / OFF</small></button>
                         </div>
 
                         <div class="detail-list">
 
                             <div class="detail-row">
 
-                                <span>Interval aktual tercatat</span>
+                                <span>Terakhir dibaca</span>
 
                                 <strong id="actualTrackingInterval">-</strong>
 
@@ -861,7 +862,7 @@
 
                             <div class="detail-row">
 
-                                <span>Interval target</span>
+                                <span>Target perintah terakhir</span>
 
                                 <strong id="desiredTrackingInterval">-</strong>
 
@@ -869,7 +870,7 @@
 
                             <div class="detail-row">
 
-                                <span>Status konfigurasi</span>
+                                <span>Status perintah terakhir</span>
 
                                 <strong id="trackingCommandStatus">-</strong>
 
@@ -877,6 +878,9 @@
 
                         </div>
 
+                        <small id="timerDate" class="text-muted"></small>
+                        <button id="syncTimer" class="btn btn-block" disabled>Baca TIMER dari GPS</button>
+                        <output id="timerNote" aria-live="polite"></output>
                         <button id="quickTrackingButton"
                                 class="btn btn-primary btn-block"
                                 disabled>
@@ -888,7 +892,7 @@
                         <small id="quickTrackingStatus"
                                class="text-muted">
 
-                            Kontrol interval belum aktif
+                            Memeriksa Cron…
 
                         </small>
 
@@ -2064,7 +2068,7 @@
             <!-- POWER MANAGEMENT -->
 
             <div data-settings-panel="tracking" hidden><article class="card"><div class="card-header"><h3>Mode Tracking</h3></div><div class="card-body">
-<div class="message info">Preferensi disimpan di D1. Belum ada perintah yang dikirim ke GPS.</div>
+<div class="message info">Simpan preferensi di D1, lalu pilih mode di Dashboard untuk menerapkannya ke GPS.</div>
 <div class="settings-form-grid"><label>Mode tersimpan<select name="active_mode" disabled><option value="auto">Auto</option><option value="max">Max</option><option value="medium">Medium</option><option value="normal">Normal</option><option value="custom">Custom</option></select></label><label>Interval Quick (detik)<input name="quick_interval" type="number" min="1" disabled></label><label>Durasi Quick (detik)<input name="quick_duration" type="number" min="1" disabled></label><label>Interval Max (detik)<input name="max_interval" type="number" min="1" disabled></label><label>Interval Medium (detik)<input name="medium_interval" type="number" min="1" disabled></label><label>Interval Normal (detik)<input name="normal_interval" type="number" min="1" disabled></label><label>Custom • kontak ON (detik)<input name="custom_on_interval" type="number" min="1" disabled></label><label>Custom • kontak OFF (detik)<input name="custom_off_interval" type="number" min="1" disabled></label></div><button id="saveTrackingSettingsButton" class="btn btn-primary" disabled>Simpan Pengaturan</button> <output aria-live="polite"></output></div></article></div>
 <div data-settings-panel="power" hidden>
 
