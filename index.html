@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.8.0">
+    <link rel="stylesheet" href="./style.css?v=1.9.1">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.8.0"></script>
+    <script defer src="./app.js?v=1.9.1"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.8.0
+                Version 1.9.1
 
             </div>
 
@@ -757,7 +757,12 @@
 
                         </div>
 
-                        <div id="telemetryFreshness"
+                        <section class="link-box">
+ <strong id="linkNotice"></strong>
+ <details><summary>Informasi terakhir dan waktu pembacaan</summary><div id="lastReport"></div></details>
+ <details><summary>Riwayat koneksi · 5 kejadian terakhir</summary><div id="linkHistory"></div></details>
+ </section>
+ <div id="telemetryFreshness"
                              class="text-muted">
 
                             Data belum tersedia
@@ -1746,7 +1751,30 @@
 
             </div>
 
-            <article class="card">
+            <article class="card tg-box">
+ <div class="card-header"><h3>Telegram</h3><button class="btn btn-secondary" id="tgRefresh">Perbarui status</button></div>
+ <div class="card-body">
+  <strong id="tgInfo">Memuat koneksi…</strong>
+  <p class="text-muted" id="tgHealth"></p>
+  <div id="tgPair" hidden>
+    <a id="tgLink" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Buka bot di Telegram</a>
+    <p>Tekan Start atau kirim teks berikut di chat pribadi bot. Berlaku 5 menit. Jangan bagikan tautan atau kode ini.</p>
+    <code id="tgCode"></code>
+  </div>
+  <div class="button-group">
+    <button data-tg="begin" hidden id="connectTelegramButton" class="btn btn-primary">Hubungkan Telegram</button>
+    <button data-tg="verify" hidden id="tgVerify" class="btn btn-primary">Verifikasi</button>
+    <button data-tg="test" hidden class="btn btn-secondary">Kirim pesan uji</button>
+    <button data-tg="enable" hidden class="btn btn-primary">Aktifkan</button>
+    <button data-tg="pause" hidden class="btn btn-secondary">Jeda</button>
+    <button data-tg="unlink" hidden id="tgUnlink" class="btn btn-secondary">Putuskan</button>
+  </div>
+  <p id="tgFeedback" role="status"></p>
+  <small class="text-muted">Pilih jenis peringatan di Pengaturan → Notifikasi. Jeda menghentikan Telegram dan peringatan tambahan. Pemantauan koneksi web tetap berjalan. Tracking tetap berjalan.</small>
+ </div>
+</article>
+
+<article class="card">
 
                 <div class="card-header">
 
@@ -1758,41 +1786,6 @@
                      class="card-body notification-list">
 
                     Memuat notifikasi...
-
-                </div>
-
-            </article>
-
-            <article class="card">
-
-                <div class="card-header">
-
-                    <h3>Telegram</h3>
-
-                </div>
-
-                <div class="card-body">
-
-                    <p>
-
-                        Terima pemberitahuan keamanan
-                        kendaraan melalui Telegram.
-
-                    </p>
-
-                    <button id="connectTelegramButton"
-                            class="btn btn-primary"
-                            disabled>
-
-                        Hubungkan Telegram
-
-                    </button>
-
-                    <small class="text-muted">
-
-                        Integrasi belum diaktifkan.
-
-                    </small>
 
                 </div>
 

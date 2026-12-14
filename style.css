@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.8.0
+   VERSION 1.9.1
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.8.0
+   VERSION 1.9.1
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3824,3 +3824,17 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .sim-watch strong{text-align:right}
 #simNotice{margin:10px 0;color:var(--text-secondary)}
 #simAccept[hidden]{display:none!important}
+
+.tg-box{margin-bottom:18px}.tg-box [hidden]{display:none!important}
+.tg-box .card-header{flex-wrap:wrap;gap:8px}
+.tg-box p,.tg-box .button-group{margin:12px 0;line-height:1.5}
+#tgPair{padding:16px;background:var(--surface-secondary);border-radius:12px;margin:12px 0}
+#tgCode{overflow-wrap:anywhere;user-select:all}
+#tgFeedback{font-weight:600}
+
+.link-box{padding:14px;margin:12px 0;background:rgba(90,130,185,.09);border-radius:12px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.link-box summary{cursor:pointer;font-weight:600;margin-top:10px}
+.link-box details div{white-space:pre-line;margin:8px 0}
+.link-box .lost{color:var(--danger)}.link-box .wait{color:var(--warning)}
+
+.notification-message{white-space:pre-line;overflow-wrap:anywhere}

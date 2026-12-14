@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.8.0
+   VERSION 1.9.1
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.8.0",
+    VERSION: "1.9.1",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -486,6 +486,7 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
+    resetTelegram();
     sessionLoad++;
     $("securityDialog").close();
     $("securityForm").reset();
@@ -1578,7 +1579,7 @@ function renderVehicleList() {
                     ? "Online"
                     : online === false
                         ? "Offline"
-                        : "Belum diketahui",
+                        : linkLabel(location),
 
                 online === true
                     ? "online"
@@ -1723,8 +1724,8 @@ function normalizeLocation(data) {
             raw.location_available !== false &&
             gpsValid !== false,
 
-        online,
-
+        online:raw.link_state ? (raw.link_state==='online'?true:raw.link_state==='offline'?false:null):online,
+        linkState:raw.link_state,report:raw.last_report,incidents:raw.incidents,
         speed: numberOrNull(
             firstDefined(
                 raw.speed,
@@ -1924,7 +1925,7 @@ async function refreshLocations() {
                     STATE.locations.set(
                         id,
                         {
-                            ...previous,
+                            ...previous,linkState:"unknown",
                             online: null
                         }
                     );
@@ -2062,13 +2063,26 @@ function renderBadge(id, label, type) {
    16. VEHICLE DETAILS
    ===================================================== */
 
+function linkLabel(x){
+ return ({waiting:'Menunggu data',silent:'Komunikasi terhenti',offline:'Offline',unknown:'Status belum diketahui',online:'Online'})[x?.linkState]||'Belum diketahui';
+}
+function currentReadings(x){
+ if(!x||x.online===true)return x;
+ return {...x,speed:null,ignition:null,direction:null,externalVoltage:null,batteryLevel:null,batteryCharging:null,gsmSignal:null,satellites:null,gpsValid:null};
+}
+function linkPanel(x){
+ const elapsed=x?.lastSeen?Math.max(0,Math.floor(Date.now()/1000-x.lastSeen)):null;
+ const age=elapsed===null?'—':Math.floor(elapsed/3600)+' jam '+Math.floor(elapsed%3600/60)+' menit '+elapsed%60+' detik';
+ setText('linkNotice',linkLabel(x)+' · Komunikasi terakhir '+formatDateTime(x?.lastSeen)+' · '+age+' sejak data terakhir');
+ $('linkNotice').className=x?.online===true?'good':x?.online===false?'lost':'wait';
+ if($('lastReport').textContent!==x?.report)setText('lastReport',x?.report||'Data belum tersedia');
+ setText('linkHistory',(x?.incidents||[]).map(i=>formatDateTime(i.detected)+' · '+(i.confirmed?'Putus terkonfirmasi':'Komunikasi terhenti')+' · '+(i.recovered?'Pulih '+formatDateTime(i.recovered):'Belum pulih')+' · Jeda '+Math.max(0,Math.floor(((i.recovered||Date.now()/1000)-(i.last_seen||i.detected))/60))+' menit').join('\n')||'Belum ada kejadian');
+}
 function renderVehicleDetails() {
     const vehicle = selectedVehicle();
 
-    const location =
-        STATE.locations.get(
-            String(STATE.vehicleId)
-        );
+    const location = currentReadings(STATE.locations.get(String(STATE.vehicleId)));
+    linkPanel(location);
 
     setText(
         "selectedVehicleName",
@@ -2102,7 +2116,7 @@ function renderVehicleDetails() {
             ? "Online"
             : online === false
                 ? "Offline"
-                : "Belum diketahui",
+                : linkLabel(location),
 
         online === true
             ? "online"
@@ -2117,7 +2131,7 @@ function renderVehicleDetails() {
 
         online === true
             ? `ACC ${onOff(ignition)}`
-            : `ACC terakhir: ${onOff(ignition)}`,
+            : "ACC —",
 
         ignition === true && online === true
             ? "on"
@@ -2437,7 +2451,7 @@ function markerPopup(vehicle, location) {
             "map-popup-detail",
 
             `Kecepatan terakhir: ${
-                formatNumber(location.speed)
+                location.online===true?formatNumber(location.speed):"—"
             } km/jam`
         ),
 
@@ -2597,10 +2611,7 @@ function renderLiveTracking() {
 
     const vehicle = selectedVehicle();
 
-    const location =
-        STATE.locations.get(
-            String(STATE.vehicleId)
-        );
+    const location = currentReadings(STATE.locations.get(String(STATE.vehicleId)));
 
     setText(
         "liveVehicleName",
@@ -2657,7 +2668,7 @@ function renderLiveTracking() {
             ? "GPS Online"
             : location?.online === false
                 ? "Offline — lokasi terakhir"
-                : "Status belum diketahui"
+                : linkLabel(location)
     );
 
     setDisabled(
@@ -3679,6 +3690,7 @@ setInterval(()=>{
 },1000);
 
 const alertNames = {
+ sim_changed:"Kartu SIM berbeda",
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
  geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
  gps_offline:"GPS terputus",gps_online:"GPS terhubung",ignition_off:"Kontak mati",ignition_on:"Kontak menyala",
@@ -3838,10 +3850,7 @@ async function loadSecurity() {
 }
 
 function renderSecurity() {
-    const location =
-        STATE.locations.get(
-            String(STATE.vehicleId)
-        );
+    const location = currentReadings(STATE.locations.get(String(STATE.vehicleId)));
 
     const blocked =
         location?.engineBlocked;
@@ -4368,6 +4377,58 @@ function renderUsage(usage) {
    28. NOTIFICATIONS
    ===================================================== */
 
+let tgBusy=false,tgRevision=0;
+function resetTelegram(){
+    setText('lastReport','');setText('linkHistory','');setText('linkNotice','');
+    tgRevision++;tgBusy=false;
+    $('tgPair').hidden=true;
+    $('tgLink').removeAttribute('href');setText('tgCode','');
+    setText('tgInfo','Memuat koneksi…');setText('tgFeedback','');setText('tgHealth','');
+    document.querySelectorAll('[data-tg]').forEach(b=>b.hidden=true);
+}
+async function telegramPanel(op=''){
+    if(tgBusy)return;
+    if(op==='enable'&&!confirm('Aktifkan pemeriksaan setiap menit dan kirim notifikasi TRACK-NMAX ke akun Telegram ini sesuai pengaturan?'))return;
+    if(op==='test'&&!confirm('Kirim satu pesan uji ke akun Telegram yang ditampilkan?'))return;
+    if(op==='unlink'&&!confirm('Putuskan koneksi Telegram dan hapus antrean pesan?'))return;
+    const revision=++tgRevision;
+    tgBusy=true;
+    const buttons=document.querySelectorAll('[data-tg]');
+    buttons.forEach(b=>{b.disabled=true;b.onclick=()=>telegramPanel(b.dataset.tg)});
+    if(op)setText('tgFeedback','Memproses…');
+    try{
+        const d=await api('/api/telegram',op?{method:'POST',body:{op}}:{});
+        if(revision!==tgRevision)return;
+        if(op==='begin'){
+            if(!/^https:\/\/t\.me\/\w+\?start=[a-f0-9]{48}$/.test(d.link))throw Error('Tautan bot tidak valid.');
+            $('tgLink').href=d.link;setText('tgCode','/start '+d.code);
+            $('tgPair').hidden=false;
+            setText('tgFeedback','Tekan Start di Telegram, lalu kembali dan pilih Verifikasi.');
+            $('tgVerify').hidden=false;$('tgUnlink').hidden=false;
+            return;
+        }
+        if(!d.pending||d.paired){
+            $('tgPair').hidden=true;$('tgLink').removeAttribute('href');setText('tgCode','');
+        }
+        const visible={begin:d.configured&&!d.paired,verify:d.pending,test:d.paired,
+          enable:d.paired&&d.tested&&!d.enabled,pause:d.enabled,unlink:d.paired||d.pending||!d.configured};
+        buttons.forEach(b=>b.hidden=!visible[b.dataset.tg]);
+        setText('tgInfo',!d.configured?'Tambahkan secret TELEGRAM_BOT_TOKEN di Worker.':d.paired?
+            d.account+' • '+(d.enabled?'Aktif':d.tested?'Siap diaktifkan':'Terhubung • kirim pesan uji'):
+            d.pending?'Menunggu verifikasi • tautan berlaku 5 menit':'Belum terhubung');
+        const labels={sent:'terkirim',failed:'gagal',pending:'menunggu',sending:'mengirim'};
+        setText('tgHealth',[d.health,d.last_scan?'Evaluasi '+formatDateTime(d.last_scan):'',
+            d.last?'Pesan terakhir '+(labels[d.last.state]||d.last.state):'',d.last?.note].filter(Boolean).join(' · '));
+        if(op)setText('tgFeedback',({verify:'Periksa identitas akun sebelum mengirim pesan uji.',test:'Pesan uji dikirim. Pastikan pesan diterima sebelum mengaktifkan.',enable:'Pemantauan aktif.',pause:'Pemantauan dijeda.',unlink:'Koneksi diputus.'})[op]||'');
+    }catch(err){
+        if(revision===tgRevision){
+            setText('tgFeedback',err.message);
+            if(!op)setText('tgInfo','Periksa Worker v2.7.1 dan tabel Telegram.');
+            if(err.status===401)handleError(err);
+        }
+    }finally{if(revision===tgRevision){tgBusy=false;buttons.forEach(b=>b.disabled=false)}}
+}
+
 async function loadNotifications() {
     const generation =
         STATE.sessionGeneration;
@@ -4744,7 +4805,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "notifications":
-                await loadNotifications();
+                await Promise.all([telegramPanel(),loadNotifications()]);
 
                 break;
 
@@ -4797,6 +4858,7 @@ function startAutoRefresh() {
                     lastQuotaRefresh=Date.now();
                     await loadInternet();
                 }
+                if(STATE.currentPage==="notifications")await telegramPanel();
                 await loadNotifications();
 
             } catch (error) {
@@ -4926,6 +4988,8 @@ function disablePendingControls() {
    ===================================================== */
 
 function bindEvents() {
+    setInterval(()=>{if(STATE.currentPage==='dashboard'&&STATE.vehicleId&&getSession())linkPanel(STATE.locations.get(String(STATE.vehicleId)))},1000);
+    $('tgRefresh').onclick=()=>telegramPanel();
     bind(
         "loginForm",
         "submit",
@@ -5357,5 +5421,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.8.0
+   VERSION 1.9.1
    ===================================================== */
