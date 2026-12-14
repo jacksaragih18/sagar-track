@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.10.0">
+    <link rel="stylesheet" href="./style.css?v=1.10.1">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.10.0"></script>
+    <script defer src="./app.js?v=1.10.1"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.10.0
+                Version 1.10.1
 
             </div>
 
@@ -1784,6 +1784,17 @@
   </div>
   <p id="tgFeedback" role="status"></p>
   <small class="text-muted">Pilih jenis peringatan di Pengaturan → Notifikasi. Jeda menghentikan Telegram dan peringatan tambahan. Pemantauan koneksi web tetap berjalan. Tracking tetap berjalan.</small>
+ </div>
+</article>
+<article class="card tg-box">
+ <div class="card-header"><h3>Pengingat login flespi</h3></div>
+ <div class="card-body">
+ <strong id="fpInfo">Memuat jadwal…</strong>
+ <p id="fpDate"></p><p id="fpApi"></p>
+ <div class="zone-row"><a class="btn btn-secondary" href="https://flespi.io/" target="_blank" rel="noopener noreferrer">Buka flespi</a>
+ <button type="button" id="fpConfirm" disabled class="btn btn-primary">Saya sudah login</button></div>
+ <p id="fpFeedback" role="status"></p>
+ <small class="text-muted">Jadwal pribadi dihitung dari konfirmasi manual. Pengingat hari ke-56, 59, 60 lalu setiap 7 hari sampai dikonfirmasi. Akses API dicatat terpisah. Tanggal ini bukan batas penghapusan resmi akun.</small>
  </div>
 </article>
 

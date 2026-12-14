@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.10.0
+   VERSION 1.10.1
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.10.0",
+    VERSION: "1.10.1",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -3678,6 +3678,7 @@ setInterval(()=>{
 },1000);
 
 const alertNames = {
+ flespi_login:"Pengingat login flespi",flespi_api:"Gangguan akses API flespi",
  sim_changed:"Kartu SIM berbeda",
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
  geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
@@ -4366,7 +4367,32 @@ function renderUsage(usage) {
    ===================================================== */
 
 let tgBusy=false,tgRevision=0;
+let fpSeq=0,fpSaving=false;
+function resetFp(){
+ fpSeq++;fpSaving=false;
+ for(const id of ['fpInfo','fpDate','fpApi','fpFeedback'])setText(id,'');
+ $('fpConfirm').disabled=true;
+}
+async function fpPanel(save=false){
+ if(!STATE.vehicleId||fpSaving)return;
+ if(save&&!confirm('Sudah berhasil masuk ke panel flespi? Jadwal dihitung ulang dari waktu konfirmasi sekarang.'))return;
+ const seq=++fpSeq,id=STATE.vehicleId;
+ fpSaving=save;
+ if(save)$('fpConfirm').disabled=true;
+ try{
+   const d=await api(vehiclePath('flespi-watch'),save?{method:'POST',body:{op:'confirm'}}:{});
+   if(seq!==fpSeq||id!==STATE.vehicleId)return;
+   setText('fpInfo',d.confirmed?'Login dikonfirmasi · '+formatDateTime(d.confirmed)+' WIB':'Belum ada konfirmasi. Masuk ke flespi lalu konfirmasi di sini.');
+   setText('fpDate',d.remind?'Pengingat H−4 · '+formatDateTime(d.remind)+' WIB — Jadwal 60 hari · '+formatDateTime(d.due)+' WIB':'');
+   setText('fpApi',(d.api_ok?'API berhasil diakses · '+formatDateTime(d.api_ok)+' WIB':'Belum ada catatan akses API')+(d.gap>=1?' · Periksa akses Worker':''));
+   $('fpConfirm').disabled=false;
+   setText('fpFeedback',save?'Jadwal diperbarui.':'');
+ }catch(e){if(seq===fpSeq){setText('fpFeedback',e.message);$('fpConfirm').disabled=!save}}
+ finally{if(seq===fpSeq)fpSaving=false}
+}
+
 function resetTelegram(){
+    resetFp();
     setText('lastReport','');setText('linkHistory','');setText('linkNotice','');
     tgRevision++;tgBusy=false;
     $('tgPair').hidden=true;
@@ -4793,7 +4819,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "notifications":
-                await Promise.all([telegramPanel(),loadNotifications()]);
+                await Promise.all([telegramPanel(),loadNotifications(),fpPanel()]);
 
                 break;
 
@@ -4847,7 +4873,7 @@ function startAutoRefresh() {
                     lastQuotaRefresh=Date.now();
                     await loadInternet();
                 }
-                if(STATE.currentPage==="notifications")await telegramPanel();
+                if(STATE.currentPage==="notifications")await Promise.all([telegramPanel(),fpPanel()]);
                 await loadNotifications();
 
             } catch (error) {
@@ -5076,6 +5102,7 @@ function bindEvents() {
     $('copyLive').onclick=copyPoint;
     $('distanceDash').onclick=locatePhone;
     setInterval(()=>{if(STATE.currentPage==='dashboard'&&STATE.vehicleId&&getSession())linkPanel(STATE.locations.get(String(STATE.vehicleId)))},1000);
+    $('fpConfirm').onclick=()=>fpPanel(true);
     $('tgRefresh').onclick=()=>telegramPanel();
     bind(
         "loginForm",
@@ -5508,5 +5535,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.10.0
+   VERSION 1.10.1
    ===================================================== */
