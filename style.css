@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.9.2
+   VERSION 1.10.0
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.9.2
+   VERSION 1.10.0
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3840,3 +3840,20 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .notification-message{white-space:pre-line;overflow-wrap:anywhere}
 
 .coord-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.coord-actions button{flex:1 1 136px;white-space:normal}#dashboardDistance,#distanceTime{display:block;line-height:1.6;overflow-wrap:anywhere}
+
+.zone-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(270px,1fr);gap:18px}
+#zoneMap{height:clamp(290px,42vh,460px);isolation:isolate;border:1px solid #7489a44a;border-radius:14px}
+.zone-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.zone-row>strong{margin-right:auto}
+.zone-note,#zoneStatus,.zone-item p{font-size:13px;line-height:1.6;margin:10px 0;overflow-wrap:anywhere}
+.zone-note,.zone-item p{opacity:.8}
+#zoneList{max-height:460px;overflow:auto}
+.zone-item,#zoneForm{background:#658db20b;border:1px solid #7489a448;padding:14px;border-radius:12px;margin-bottom:10px;overflow-wrap:anywhere}
+#zoneForm[hidden]{display:none!important}
+#zoneForm label{display:block;font-size:13px;margin:10px 0;min-width:0;flex:1 1 120px}
+#zoneForm input:not([type=checkbox]){display:block;padding:10px;width:100%;margin-top:6px;background:#8196b110;border:1px solid #7489a470;border-radius:8px;color:inherit}
+#zoneForm input[type=checkbox]{accent-color:#347eff;width:auto}
+.zone-item strong{font-size:15px}
+.zone-item button:last-child{color:#ed6565}
+.event-content{min-width:0;overflow-wrap:anywhere}
+@media(max-width:960px){.zone-layout{grid-template-columns:minmax(0,1fr)}}

@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.9.2
+   VERSION 1.10.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.9.2",
+    VERSION: "1.10.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -495,6 +495,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
+    zoneReset();
 
     stopAutoRefresh();
     stopPlayback();
@@ -1449,6 +1450,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
+    zoneReset();
 
     clearDistance();
     STATE.vehicleId = vehicle.id;
@@ -4781,7 +4783,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await loadSecurity();
+                await Promise.all([loadSecurity(),zoneLoad(null,true)]);
 
                 break;
 
@@ -4838,6 +4840,7 @@ function startAutoRefresh() {
                     STATE.currentPage === "security"
                 ) {
                     renderSecurity();
+                    if($("zoneForm").hidden)await zoneLoad();
                 }
 
                 if(["internet","dashboard"].includes(STATE.currentPage)&&!$("quotaDialog").open&&Date.now()-lastQuotaRefresh>60000){
@@ -4973,7 +4976,102 @@ function disablePendingControls() {
    34. EVENT BINDINGS
    ===================================================== */
 
+let zoneRows=[],zoneId=null,zoneSeq=0,zoneLayer=null,zoneDraft=null,zoneWriting=false;
+function zoneReset(){
+ zoneSeq++;zoneRows=[];zoneId=null;zoneWriting=false;
+ zoneLayer?.remove();zoneLayer=null;zoneDraft?.remove();zoneDraft=null;
+ $('zoneList').replaceChildren();$('zoneForm').reset();$('zoneForm').hidden=true;
+ $('addGeofenceButton').disabled=true;setText('zoneCount','Zona saya');setText('zoneStatus','');
+ if(STATE.maps.zones){STATE.maps.zones.remove();STATE.maps.zones=null;}
+}
+function zonePreview(focus=false){
+ const map=STATE.maps.zones;
+ zoneDraft?.remove();zoneDraft=null;
+ if(!map||$('zoneForm').hidden)return;
+ const a=$('zoneLat').valueAsNumber,b=$('zoneLon').valueAsNumber,r=$('zoneRadius').valueAsNumber;
+ if(!validCoordinates(a,b)||!(r>=50&&r<=5000))return;
+ zoneDraft=L.circle([a,b],{radius:r,color:'#ed9800',dashArray:'6 4',interactive:false}).addTo(map);
+ if(focus)map.fitBounds(zoneDraft.getBounds(),{padding:[22,22],maxZoom:18});
+}
+function zonePoint(a,b,focus=false){
+ $('zoneLat').value=a.toFixed(6);$('zoneLon').value=b.toFixed(6);zonePreview(focus);
+}
+function zoneEdit(z){
+ if(zoneWriting)return;
+ zoneId=z?.id??null;$('zoneForm').hidden=false;
+ setText('zoneTitle',z?'Edit zona':'Tambah zona');
+ setText('zoneHint','Klik peta untuk memilih pusat zona. Lingkaran oranye menunjukkan radius yang akan disimpan.');
+ $('zoneName').value=z?.name||'';$('zoneRadius').value=z?.radius_meter||100;
+ for(const [id,k] of [['zoneOn','is_active'],['zoneEnter','notify_enter'],['zoneExit','notify_exit']])$(id).checked=!!(z?.[k]??1);
+ const p=z||currentPoint();
+ if(p)zonePoint(p.latitude,p.longitude,true);
+ else{$('zoneLat').value='';$('zoneLon').value='';zonePreview()}
+ $('zoneForm').scrollIntoView({block:'nearest'});$('zoneName').focus({preventScroll:true});
+}
+function zoneClose(){
+ zoneId=null;$('zoneForm').hidden=true;zonePreview();
+ setText('zoneHint','Pilih zona untuk memusatkan peta. Titik biru menunjukkan posisi terakhir kendaraan.');
+}
+function zoneDraw(fit){
+ const map=initMap('zones','zoneMap');
+ if(map&&!map.zoneBound){
+   map.zoneBound=true;
+   map.on('click',e=>{if(!$('zoneForm').hidden)zonePoint(e.latlng.lat,e.latlng.lng)});
+ }
+ zoneLayer?.remove();zoneLayer=map?L.featureGroup().addTo(map):null;
+ const list=$('zoneList');list.replaceChildren();
+ const point=currentPoint();
+ if(map&&point)L.circleMarker([point.latitude,point.longitude],{radius:7,weight:3,color:'#fff',fillColor:'#236bee',fillOpacity:1,interactive:false}).addTo(zoneLayer);
+ setText('zoneCount','Zona saya · '+zoneRows.length);
+ if(!zoneRows.length)list.append(createElement('p','zone-note','Belum ada zona. Tekan + Tambah Zona untuk memulai.'));
+ for(const z of zoneRows){
+   const ring=map&&L.circle([z.latitude,z.longitude],{radius:z.radius_meter,color:z.is_active?'#16b68f':'#8494a8',weight:2,fillOpacity:.12,interactive:false}).addTo(zoneLayer);
+   const box=createElement('div','zone-item'),actions=createElement('div','zone-row');
+   const label=!z.is_active?'Nonaktif':z.inside==null?'Menunggu posisi':z.inside?'Di dalam':'Di luar';
+   box.append(createElement('strong','',z.name),createElement('p','',z.radius_meter+' m · '+label+(z.sample?' · '+z.distance+' m dari pusat · '+formatDateTime(z.sample):'')));
+   const btn=(name,fn)=>{const b=createElement('button','btn btn-secondary btn-sm',name);b.type='button';b.onclick=fn;actions.append(b)};
+   if(ring)btn('Lihat',()=>{map.fitBounds(ring.getBounds(),{padding:[22,22]});$('zoneMap').scrollIntoView({block:'nearest'})});
+   btn('Edit',()=>zoneEdit(z));
+   btn(z.is_active?'Matikan':'Aktifkan',()=>zoneLoad({...z,op:'edit',is_active:z.is_active?0:1}));
+   btn('Hapus',()=>{if(confirm('Hapus zona '+z.name+'?'))zoneLoad({op:'delete',id:z.id})});
+   box.append(actions);list.append(box);
+ }
+ if(map){
+   map.invalidateSize();
+   if(fit&&zoneLayer.getLayers().length)map.fitBounds(zoneLayer.getBounds(),{padding:[22,22],maxZoom:16});
+   zonePreview();
+ }
+}
+async function zoneLoad(body=null,fit=false){
+ if(!STATE.vehicleId||zoneWriting)return;
+ if(body&&body.op!=='add'&&!$('zoneForm').hidden&&body.id!==zoneId)return toast('Selesaikan edit zona','Simpan atau batalkan dahulu.','warning');
+ const seq=++zoneSeq;zoneWriting=!!body;
+ $('zoneSave').disabled=!!body;setText('zoneStatus',body?'Menyimpan…':'Memuat…');
+ try{
+   const d=await api(vehiclePath('zones'),body?{method:'POST',body}:{});
+   if(seq!==zoneSeq)return;
+   zoneRows=d.zones;
+   if(body)zoneClose();
+   $('addGeofenceButton').disabled=false;
+   zoneDraw(fit||!!body);
+   setText('zoneStatus',body?(body.op==='delete'?'Zona dihapus.':'Zona tersimpan.'):'');
+ }catch(e){if(seq===zoneSeq)setText('zoneStatus',e.message)}
+ finally{if(seq===zoneSeq){zoneWriting=false;$('zoneSave').disabled=false}}
+}
+function bindZones(){
+ $('addGeofenceButton').onclick=()=>zoneEdit(null);
+ $('zoneCancel').onclick=zoneClose;
+ $('zoneReload').onclick=()=>zoneLoad();
+ $('zoneHere').onclick=()=>{const p=currentPoint();if(p)zonePoint(p.latitude,p.longitude,true);else toast('Posisi belum tersedia','Pilih titik di peta.','warning')};
+ for(const id of ['zoneLat','zoneLon','zoneRadius'])$(id).oninput=()=>zonePreview();
+ $('zoneForm').onsubmit=e=>{
+   e.preventDefault();
+   zoneLoad({op:zoneId?'edit':'add',id:zoneId,name:$('zoneName').value.trim(),radius_meter:$('zoneRadius').valueAsNumber,latitude:$('zoneLat').valueAsNumber,longitude:$('zoneLon').valueAsNumber,is_active:+$('zoneOn').checked,notify_enter:+$('zoneEnter').checked,notify_exit:+$('zoneExit').checked});
+ };
+}
+
 function bindEvents() {
+    bindZones();
     $('copyDash').onclick=copyPoint;
     $('copyLive').onclick=copyPoint;
     $('distanceDash').onclick=locatePhone;
@@ -5410,5 +5508,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.9.2
+   VERSION 1.10.0
    ===================================================== */
