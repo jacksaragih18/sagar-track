@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.7.0">
+    <link rel="stylesheet" href="./style.css?v=1.8.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.7.0"></script>
+    <script defer src="./app.js?v=1.8.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.7.0
+                Version 1.8.0
 
             </div>
 
@@ -1591,7 +1591,7 @@
 
                         <div class="detail-row">
 
-                            <span>ICCID</span>
+                            <span>ICCID acuan</span>
 
                             <strong id="simIccid">-</strong>
 
@@ -1604,6 +1604,18 @@
                             <strong id="simActiveUntil">-</strong>
 
                         </div>
+                    <div class="sim-watch">
+                      <h3>Pemantauan SIM</h3>
+                      <p id="simNotice" role="status">Belum diperiksa</p>
+                      <div class="detail-row"><span>ICCID terakhir</span><strong id="simSeen">—</strong></div>
+                      <div class="detail-row"><span>Terakhir berhasil</span><strong id="simWhen">—</strong></div>
+                      <div class="button-group">
+                        <button class="btn btn-secondary" id="simScan" disabled>Cek SIM sekarang</button>
+                        <button class="btn btn-secondary" id="simAuto" disabled>Cek otomatis tiap 6 jam</button>
+                        <button class="btn btn-primary" id="simAccept" hidden disabled>Jadikan acuan</button>
+                      </div>
+                      <small class="text-muted" id="simHelp"></small>
+                    </div>
 
                     </div>
 
@@ -1707,7 +1719,7 @@
 
             <div class="message info">
 
-                Saldo diperbarui manual dari aplikasi operator. Total pemakaian mengikuti tanggal pencatatan selisih (WIB). Tanda — berarti belum ada catatan.
+                Saldo diperbarui manual dari aplikasi operator. Riwayat pemakaian mencakup semua kartu pada perangkat ini. Total pemakaian mengikuti tanggal pencatatan selisih (WIB). Tanda — berarti belum ada catatan.
 </div>
 
         </section>

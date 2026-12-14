@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.7.0
+   VERSION 1.8.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.7.0",
+    VERSION: "1.8.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -3982,15 +3982,54 @@ function renderEvents(
    27. INTERNET AND QUOTA
    ===================================================== */
 
+let simPending=false;
+function showWatch(d){
+    const s=d.sim_watch||{},has=!!d.sim_card&&!!d.sim_watch;
+    const problem=s.status==='invalid'?'Balasan tidak memuat ICCID yang valid.':s.status==='unavailable'?'Pemeriksaan gagal. Cek koneksi GPS.':'';
+    const title=s.changed?'Kartu berbeda • perlu konfirmasi':s.pending?'Kartu pertama terdeteksi':s.code?'Kartu sesuai acuan':'Belum diperiksa';
+    setText('simNotice',has?[title,problem].filter(Boolean).join(' · '):'Periksa versi Worker dan data SIM.');
+    setText('simSeen',s.code||'—');
+    setText('simWhen',s.checked?formatDateTime(s.checked):'—');
+    setText('simAuto',s.enabled?'Matikan cek otomatis':'Cek otomatis tiap 6 jam');
+    setText('simAccept',s.changed?'Konfirmasi ganti kartu':'Jadikan acuan');
+    setText('simHelp',s.pending?(s.hasPhone?'Nomor dari profil tersimpan akan dipulihkan.':s.changed?'Nomor baru belum diketahui. Isi nanti melalui SIM & Pengingat.':'Nomor boleh kosong. Konfirmasi hanya jika ini kartu kamu.'):'Nomor dapat diisi melalui SIM & Pengingat.');
+    $('simAccept').hidden=!s.pending;
+    for(const [key,op] of [['simScan','scan'],['simAuto','monitor'],['simAccept','accept']]){
+        const btn=$(key);
+        btn.disabled=!has||simPending||s.busy||(op==='accept'&&s.status!=='ok');
+        btn.onclick=async()=>{
+            if(simPending||STATE.internet!==d)return;
+            if(op==='monitor'&&!s.enabled&&!confirm('Izinkan Worker membaca PARAM# setiap 6 jam saat tersedia? Bila gagal, pemeriksaan diulang setelah 15 menit.'))return;
+            if(op==='accept'&&!confirm(s.changed?
+                'Ganti acuan ke '+s.code+'? Paket lama akan diarsipkan dan tidak aktif kembali otomatis. Riwayat pemakaian tetap tergabung. '+(s.hasPhone?'Nomor lama kartu ini dipulihkan.':'Nomor HP akan dikosongkan.') :
+                'Gunakan kartu '+s.code+' sebagai acuan? Pastikan data SIM yang sudah ada memang milik kartu ini.'))return;
+            const selection=STATE.selectionGeneration,session=STATE.sessionGeneration;
+            simPending=true;quotaRead++;
+            showWatch(d);setText('simNotice',op==='scan'?'Membaca PARAM#…':'Menyimpan…');
+            try{
+                await api(vehiclePath('sim-watch'),{method:'POST',body:{op,enabled:!s.enabled,revision:s.revision}});
+            }catch(err){
+                if(selection===STATE.selectionGeneration&&session===STATE.sessionGeneration)handleError(err);
+            }finally{
+                simPending=false;
+                if(selection===STATE.selectionGeneration&&session===STATE.sessionGeneration)showWatch(d);
+                if(STATE.vehicleId&&getSession())await loadInternet().catch(handleError);
+            }
+        };
+    }
+}
+
 let quotaRead=0;
 function clearQuota(){
     quotaRead++;
+    showWatch({});
     $('quotaDialog')?.close();
     for(const id of ['adjustQuotaButton','addPackageButton','simEdit'])setDisabled(id,true);
     for(const id of ['quotaHeadline','quotaHint','quotaWarnings','simOperator','simPhoneNumber','simIccid','simActiveUntil','remainingQuota','quotaDataSource','packageList','dataUsageToday','dataUsageWeek','dataUsageMonth'])setText(id,'—');
     $('quotaBar').value=0;
 }
 function quotaPanel(d){
+    showWatch(d);
     const has=!!d.sim_card,active=(d.packages||[]).filter(p=>p.current);
     const alertText=(d.alerts||[]).join(' ');
     setText('quotaWarnings',!has?'SIM belum terdaftar.':alertText||'Tidak ada peringatan berdasarkan catatan saat ini.');
@@ -3998,7 +4037,7 @@ function quotaPanel(d){
     setText('quotaHint',alertText||(d.nearest?'Berakhir terdekat '+formatDateTime(d.nearest):'Catatan manual'));
     $('quotaBar').value=d.total_mb?100*d.remaining_quota_mb/d.total_mb:0;
     for(const [id,op] of [['simEdit','prefs'],['addPackageButton','add'],['adjustQuotaButton','balance']]){
-        setDisabled(id,!has||(op==='balance'&&!active.length));
+        setDisabled(id,!has||!!d.sim_watch?.changed||(op==='balance'&&!active.length));
         $(id).onclick=()=>editQuota(op,d,active);
     }
 }
@@ -5318,5 +5357,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.7.0
+   VERSION 1.8.0
    ===================================================== */

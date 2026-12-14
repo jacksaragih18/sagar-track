@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.7.0
+   VERSION 1.8.0
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.7.0
+   VERSION 1.8.0
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3818,3 +3818,9 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #packageList .package-item,#quotaHeadline,#quotaHint{overflow-wrap:anywhere}
 
 #packageList .package-item{flex-wrap:wrap;gap:10px}#packageList .flex-1{min-width:min(170px,100%)}
+
+.sim-watch{border-top:1px solid var(--border);padding-top:16px;margin-top:12px}
+.sim-watch .button-group{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+.sim-watch strong{text-align:right}
+#simNotice{margin:10px 0;color:var(--text-secondary)}
+#simAccept[hidden]{display:none!important}
