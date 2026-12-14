@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.5.0
+   VERSION 1.6.0
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.5.0
+   VERSION 1.6.0
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3789,3 +3789,16 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #syncTimer{border:1px solid var(--border);color:var(--text);background:var(--surface-secondary)}
 #actualTrackingInterval,#desiredTrackingInterval,#trackingCommandStatus{text-align:right;overflow-wrap:anywhere}
 @media(min-width:769px){.tracking-mode-grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}}
+
+.energy-box{margin-top:20px;padding-top:18px;border-top:1px solid var(--border);font-size:14px}
+.energy-box header,.energy-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.energy-box strong{text-align:right;overflow-wrap:anywhere}
+.energy-box p:not(:empty){margin:12px 0;line-height:1.5}
+.energy-box .detail-row{gap:12px;flex-wrap:wrap}
+#energyMode{background:var(--surface-secondary);padding:6px 10px;border-radius:16px;font-size:12px}
+#energyMode[data-state=live]{color:var(--success)}
+#energyWarning,#energyMode[data-state=preview]{color:var(--warning)}
+.energy-actions{margin:14px 0}
+.energy-actions button{flex:1 1 100px}
+.energy-actions button:not(.btn-primary){color:var(--text);border:1px solid var(--border);background:var(--surface-secondary)}
+.energy-actions button:disabled{opacity:.48}

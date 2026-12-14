@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.5.0
+   VERSION 1.6.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.5.0",
+    VERSION: "1.6.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -3560,7 +3560,52 @@ function renderTrackingModes() {
 let timerBusy=false, timerState=null, timerSeq=0, timerClock=false, timerOffset=0;
 const modeNames={auto:'Auto',max:'Max',normal:'Normal',medium:'Medium',custom:'Custom',quick:'Quick'};
 function pairLabel(a,b){return a==null?'Belum dibaca':'ON '+a+' dtk · OFF '+b+' dtk'}
+let powerEngine=null;
+function paintEngine(){
+    const e=powerEngine,mode=e?.mode||'off';
+    const quick=!!timerState?.expires;
+    const pending=timerBusy||timerState?.phase==='pending';
+    const auto=STATE.vehicleSettings?.tracking_modes?.active_mode==='auto';
+    const p=STATE.vehicleSettings?.power_settings;
+    const ready=p?.auto_enabled&&p?.power_saving_enabled&&timerClock&&timerState;
+    const enabled=mode!=='off';
+    setText('energyMode',!enabled?'Nonaktif':quick?'Dijeda • Quick':mode==='live'?'Otomatis':'Pratinjau');
+    if(enabled&&mode==='preview'&&!auto)setText('energyHint','Pratinjau tanpa perintah. Terapkan AUTO sebelum mengaktifkan otomatisasi.');
+    else setText('energyHint','Matikan menghentikan otomatisasi dan mempertahankan interval terakhir.');
+    $('energyMode').dataset.state=quick?'pause':mode;
+    setText('energyReason',enabled?(e.reason||'Menunggu data'):'—');
+    setText('energyPair',enabled&&e.proposed_on?pairLabel(e.proposed_on,e.proposed_off):'—');
+    const time=x=>new Date(x*1000).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta'});
+    setText('energyTime',enabled&&e.evaluated?time(e.evaluated)+' WIB':'—');
+    setText('energySince',enabled&&e.since?(e.ignition?'ON':'OFF')+' sejak '+new Date(e.since*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'—');
+    setText('energyNote',enabled?(quick?'Menunggu pemulihan Quick.':!timerClock?'Cron belum terdeteksi.':e.note):!auto?'Pratinjau tersedia. Untuk otomatisasi, terapkan AUTO dahulu.':!ready?'Periksa Cron, Auto dan Hemat daya.':'Pratinjau menghitung interval tanpa mengubah GPS.');
+    setText('energyWarning',p?.ignition_off_interval>p?.park_10min_interval?
+        'Interval OFF awal '+p.ignition_off_interval+' dtk akan turun menjadi '+p.park_10min_interval+' dtk setelah 10 menit.':'');
+    for(const key of ['preview','live','off']){
+        const b=$('energy-'+key);
+        b.disabled=pending||(key==='live'&&!auto)||mode===key||(key!=='off'&&(!ready||quick));
+        b.onclick=()=>switchEngine(key);
+    }
+}
+async function switchEngine(mode){
+    if(timerBusy)return;
+    const prompt=mode==='live'?'Aktifkan perubahan otomatis TIMER pada TRACK-NMAX tiap kali target berubah?':
+        'Hentikan perubahan otomatis? Interval yang sudah diterapkan tetap berlaku.';
+    if((mode==='live'||powerEngine?.mode==='live')&&!confirm(prompt))return;
+    const selection=STATE.selectionGeneration,session=STATE.sessionGeneration;
+    timerBusy=true;timerSeq++;paintTimer();
+    try{
+        await api(vehiclePath('power-engine'),{method:'POST',body:{mode}});
+    }catch(err){
+        if(selection===STATE.selectionGeneration&&session===STATE.sessionGeneration){
+            toast('Pengaturan daya',err.message,'error');
+            setText('timerNote',err.message);
+        }
+    }finally{timerBusy=false;await pollTimer();paintTimer()}
+}
+
 function paintTimer(){
+    paintEngine();
     const r=timerState, quick=!!r?.expires, pending=timerBusy||r?.phase==='pending';
     const disabled=pending||!STATE.vehicleSettings?.tracking_modes||!r;
     const phases={verified:'Sesuai hasil TIMER#',read:'Sudah dibaca',pending:'Menunggu GPS…',failed:'Pembacaan gagal',uncertain:'Perlu baca ulang',mismatch:'Berbeda dari target',restore_pending:'Pemulihan tertunda',unknown:'Belum disinkronkan'};
@@ -3585,6 +3630,7 @@ async function pollTimer(){
         if(seq!==timerSeq||selection!==STATE.selectionGeneration||session!==STATE.sessionGeneration)return;
         if(!data.success||!data.server_time)throw Error('Periksa versi Worker.');
         timerState=data.timer||{phase:'unknown'};
+        powerEngine=data.engine;
         timerClock=data.clock;
         timerOffset=data.server_time-Date.now()/1000;
         paintTimer();
@@ -3602,7 +3648,7 @@ async function executeTimer(op){
     const x=op==='quick'?t.quick_interval:t[op+'_interval'];
     const pair=op==='custom'?[t.custom_on_interval,t.custom_off_interval]:op==='auto'?[p?.ignition_on_interval,p?.ignition_off_interval]:[x,x];
     if(op!=='sync'&&!confirm(op==='restore'?'Kembalikan interval GPS sebelum Quick?':
-        'Terapkan '+modeNames[op]+' ke GPS TRACK-NMAX?\n'+pairLabel(...pair)+(op==='quick'?' selama '+t.quick_duration+' detik. Pemulihan mengikuti Cron.':'')))return;
+        (powerEngine?.mode && powerEngine.mode!=='off' && op!=='quick'?'Otomasi daya akan dimatikan. ':'')+'Terapkan '+modeNames[op]+' ke GPS TRACK-NMAX?\n'+pairLabel(...pair)+(op==='quick'?' selama '+t.quick_duration+' detik. Pemulihan mengikuti Cron.':'')))return;
     const sel=STATE.selectionGeneration,session=STATE.sessionGeneration;
     const same=()=>sel===STATE.selectionGeneration&&session===STATE.sessionGeneration;
     timerBusy=true;timerSeq++;paintTimer();setText('timerNote','Menghubungi EC33…');
@@ -3625,7 +3671,7 @@ let timerCounter=0;
 setInterval(()=>{
     if(STATE.currentPage!=='dashboard'||!STATE.vehicleSettings||document.hidden)return;
     if(timerState?.expires)paintTimer();
-    if(++timerCounter>=(timerState?.expires||timerState?.phase==='pending'?5:60)){
+    if(++timerCounter>=(timerState?.expires||timerState?.phase==='pending'?5:powerEngine?.mode && powerEngine.mode!=='off'?20:60)){
         timerCounter=0;pollTimer();
     }
 },1000);
@@ -3645,7 +3691,7 @@ const alertNames = {
 const panels = {tracking_modes:"tracking",power_settings:"power",notification_settings:"alerts"};
 let settingsRevision = 0;
 function resetEditors(){
-    timerState=null; timerClock=false; timerSeq++;
+    powerEngine=null;timerState=null; timerClock=false; timerSeq++;
     setText("timerNote","");
     paintTimer();
     settingsRevision++;
@@ -3725,7 +3771,11 @@ function renderEditors(){
                     Object.assign(current,{command_status:"not_applied",desired_interval:null});
                     renderTrackingModes();
                 }
-                output.textContent="Tersimpan di D1.";
+                if(tab==="power"||tab==="tracking"){
+                    powerEngine=null;
+                    pollTimer();
+                    output.textContent="Tersimpan. Otomasi daya nonaktif. Terapkan AUTO lalu aktifkan lagi dari Dashboard.";
+                }else output.textContent="Tersimpan di D1.";
                 toast("Pengaturan tersimpan","Preferensi kendaraan diperbarui di D1.","success");
             }catch(err){
                 if(revision===settingsRevision){
@@ -5171,5 +5221,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.5.0
+   VERSION 1.6.0
    ===================================================== */
