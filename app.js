@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.9.1
+   VERSION 1.9.2
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.9.1",
+    VERSION: "1.9.2",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -486,6 +486,7 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
+    clearDistance();
     resetTelegram();
     sessionLoad++;
     $("securityDialog").close();
@@ -1449,6 +1450,7 @@ async function selectVehicle(id) {
 
     STATE.selectionGeneration++;
 
+    clearDistance();
     STATE.vehicleId = vehicle.id;
     STATE.vehicleScope = String(vehicle.id);
 
@@ -2877,71 +2879,55 @@ function distanceKm(a, b) {
     );
 }
 
-function locatePhone() {
-    const location =
-        STATE.locations.get(
-            String(STATE.vehicleId)
-        );
-
-    if (!location?.locationAvailable) {
-        toast(
-            "Lokasi kendaraan belum tersedia",
-            "Tidak dapat menghitung jarak.",
-            "warning"
-        );
-
-        return;
+let distanceRequest=0;
+function clearDistance(){
+    distanceRequest++;
+    setText('phoneDistance','—');
+    setText('dashboardDistance','Tekan Cek Jarak Saya untuk mengukur jarak garis lurus.');
+    setText('distanceTime','');
+}
+function currentPoint(){
+    const point=STATE.locations.get(String(STATE.vehicleId));
+    return point?.locationAvailable?point:null;
+}
+async function copyPoint(){
+    const p=currentPoint();
+    if(!p)return toast('Koordinat belum tersedia','Tunggu posisi GPS yang valid.','warning');
+    const text=p.latitude.toFixed(6)+', '+p.longitude.toFixed(6);
+    try{
+        await navigator.clipboard.writeText(text);
+        toast('Koordinat disalin',text,'success');
+    }catch{
+        window.prompt('Salin koordinat terakhir',text);
     }
-
-    if (!navigator.geolocation) {
-        toast(
-            "Lokasi tidak didukung",
-            "Browser tidak mendukung geolocation.",
-            "warning"
-        );
-
-        return;
+}
+function locatePhone(){
+    clearDistance();
+    if(!currentPoint())return toast('Lokasi kendaraan belum tersedia','Tidak dapat menghitung jarak.','warning');
+    if(!navigator.geolocation)return toast('Lokasi tidak didukung','Periksa browser perangkat.','warning');
+    const request=distanceRequest;
+    const id=STATE.vehicleId;
+    const valid=()=>request===distanceRequest&&id===STATE.vehicleId;
+    for(const key of ['phoneDistance','dashboardDistance'])setText(key,'Mencari lokasi…');
+    function fail(err){
+        if(!valid())return;
+        clearDistance();
+        toast('Lokasi belum tersedia',err?.code===1?'Izinkan akses lokasi di browser.':'Periksa GPS dan coba kembali.','warning');
     }
-
-    navigator.geolocation.getCurrentPosition(
-        position => {
-            const phone = {
-                latitude:
-                    position.coords.latitude,
-
-                longitude:
-                    position.coords.longitude
-            };
-
-            const distance =
-                distanceKm(phone, location);
-
-            setText(
-                "phoneDistance",
-                `${formatNumber(distance, 2)} km`
-            );
-
-            toast(
-                "Jarak garis lurus",
-                `${formatNumber(distance, 2)} km dari posisi terakhir kendaraan.`,
-                "success"
-            );
-        },
-
-        () => {
-            toast(
-                "Lokasi tidak tersedia",
-                "Periksa izin lokasi browser.",
-                "warning"
-            );
-        },
-
-        {
-            enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 30000
-        }
-    );
+    try{
+        navigator.geolocation.getCurrentPosition(pos=>{
+            if(!valid())return;
+            const point=currentPoint();
+            if(!point){clearDistance();return;}
+            const km=distanceKm(pos.coords,point);
+            const label=km<1?formatNumber(km*1000)+' m':formatNumber(km,2)+' km';
+            const note='Diukur '+formatDateTime(nowSeconds())+' · Posisi kendaraan '+formatDateTime(point.timestamp)+' · Akurasi perangkat ±'+formatNumber(pos.coords.accuracy)+' m';
+            setText('dashboardDistance','Jarak garis lurus '+label+' · '+note);
+            setText('phoneDistance',label);
+            setText('distanceTime',note);
+            toast('Jarak garis lurus',label+' ke posisi terakhir kendaraan.','success');
+        },fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    }catch(e){fail(e)}
 }
 
 /* =====================================================
@@ -4988,6 +4974,9 @@ function disablePendingControls() {
    ===================================================== */
 
 function bindEvents() {
+    $('copyDash').onclick=copyPoint;
+    $('copyLive').onclick=copyPoint;
+    $('distanceDash').onclick=locatePhone;
     setInterval(()=>{if(STATE.currentPage==='dashboard'&&STATE.vehicleId&&getSession())linkPanel(STATE.locations.get(String(STATE.vehicleId)))},1000);
     $('tgRefresh').onclick=()=>telegramPanel();
     bind(
@@ -5421,5 +5410,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.9.1
+   VERSION 1.9.2
    ===================================================== */

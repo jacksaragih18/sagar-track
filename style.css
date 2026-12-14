@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.9.1
+   VERSION 1.9.2
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.9.1
+   VERSION 1.9.2
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3838,3 +3838,5 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .link-box .lost{color:var(--danger)}.link-box .wait{color:var(--warning)}
 
 .notification-message{white-space:pre-line;overflow-wrap:anywhere}
+
+.coord-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.coord-actions button{flex:1 1 136px;white-space:normal}#dashboardDistance,#distanceTime{display:block;line-height:1.6;overflow-wrap:anywhere}
