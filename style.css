@@ -2,7 +2,7 @@
 /* =====================================================
    SAGAR TRACK
    FRONTEND STYLESHEET
-   VERSION 1.10.1
+   VERSION 1.11.0
    ===================================================== */
 
 /* =====================================================
@@ -3697,7 +3697,7 @@ p {
 
 /* =====================================================
    END OF SAGAR TRACK STYLESHEET
-   VERSION 1.10.1
+   VERSION 1.11.0
    ===================================================== */
 
 /* 1.2.0 — actual HTML layout compatibility and dark dashboard */
@@ -3857,3 +3857,13 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .zone-item button:last-child{color:#ed6565}
 .event-content{min-width:0;overflow-wrap:anywhere}
 @media(max-width:960px){.zone-layout{grid-template-columns:minmax(0,1fr)}}
+
+.park-watch{margin:14px 0;line-height:1.55;font-size:14px}
+.park-watch p{margin:8px 0;overflow-wrap:anywhere}
+.park-watch small{display:block;opacity:.82;margin:12px 0}
+.park-watch a{color:inherit;text-decoration:underline}
+#parkForm{padding:14px 0;border-block:1px solid #8697b13b}
+#parkForm label{display:block;margin:10px 0}
+#parkForm select,#parkForm input{display:block;width:100%;font:inherit;padding:10px;border:1px solid #8594af70;background:#71819c12;color:inherit;border-radius:8px;margin-top:4px}
+#parkForm option{background:#18253a;color:white}
+#parkState{font-size:16px}.event-description{white-space:pre-line}

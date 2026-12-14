@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.10.1
+   VERSION 1.11.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.10.1",
+    VERSION: "1.11.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -495,7 +495,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();
+    zoneReset();resetParking();
 
     stopAutoRefresh();
     stopPlayback();
@@ -1450,7 +1450,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();
+    zoneReset();resetParking();
 
     clearDistance();
     STATE.vehicleId = vehicle.id;
@@ -3855,16 +3855,6 @@ function renderSecurity() {
     );
 
     setText(
-        "securityPowerAlarm",
-
-        location?.powerCutAlarm === true
-            ? "Alarm pemutusan daya tercatat"
-            : location?.powerCutAlarm === false
-                ? "Tidak ada alarm pada data terakhir"
-                : "Belum diketahui"
-    );
-
-    setText(
         "securityExternalVoltage",
         `${formatNumber(location?.externalVoltage, 1)} V`
     );
@@ -4809,7 +4799,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await Promise.all([loadSecurity(),zoneLoad(null,true)]);
+                await Promise.all([loadSecurity(),parkingPanel(),zoneLoad(null,true)]);
 
                 break;
 
@@ -4865,7 +4855,7 @@ function startAutoRefresh() {
                 if (
                     STATE.currentPage === "security"
                 ) {
-                    renderSecurity();
+                    await Promise.all([parkingPanel(),loadSecurity()]);
                     if($("zoneForm").hidden)await zoneLoad();
                 }
 
@@ -5002,6 +4992,53 @@ function disablePendingControls() {
    34. EVENT BINDINGS
    ===================================================== */
 
+let parkSeq=0,parkLoaded=false,parkBusy=false;
+function resetParking(){
+ parkSeq++;parkLoaded=false;parkBusy=false;
+ $('parkForm').reset();$('parkSubmit').disabled=true;
+ for(const k of ['parkState','parkChecked','parkDetails','parkFeedback','securityPowerAlarm'])setText(k,'');
+}
+async function parkingPanel(save=false){
+ if(!STATE.vehicleId||parkBusy)return;
+ const body=save?{mode:$('parkMode').value,radius:$('parkRadius').valueAsNumber}:null;
+ if(save&&body.mode==='manual'&&!confirm('Mulai pemantauan dari posisi valid berikutnya? Mode manual tetap aktif saat berkendara sampai kamu mematikannya.'))return;
+ const seq=++parkSeq;
+ parkBusy=save;
+ if(save)$('parkSubmit').disabled=true;
+ try{
+   const d=await api(vehiclePath('parking'),save?{method:'POST',body}:{});
+   if(seq!==parkSeq)return;
+   if(!parkLoaded||save){
+     $('parkMode').value=d.mode;$('parkRadius').value=d.radius;parkLoaded=true;
+   }
+   const s=d.state,box=$('parkDetails');
+   setText('parkState',d.label+' · '+d.radius+' m');
+   setText('parkChecked',d.checked?'Evaluasi terakhir · '+formatDateTime(d.checked):'Menunggu pemeriksaan Cron');
+   setText('securityPowerAlarm',s.cut==null?'Belum ada data':(s.cut?'Daya putus':'Daya terhubung')+' · '+formatDateTime(s.powerTs));
+   box.replaceChildren();
+   function point(label,p){
+     const row=createElement('p','',label+' · ');
+     if(p){const link=createElement('a','',formatDateTime(p.ts)+' ↗');link.target='_blank';link.rel='noopener noreferrer';link.href='https://maps.google.com/?q='+p.lat+','+p.lon;row.append(link)}
+     else row.append('Belum tersedia');
+     box.append(row);
+   }
+   if(d.mode!=='off'){
+     point('Acuan parkir',s.anchor);
+     if(s.anchor&&s.distance!=null)box.append(createElement('p','','Jarak terakhir · '+s.distance+' m'));
+   }
+   point('Posisi terakhir',s.last);
+   if(s.cutAt){
+     box.append(createElement('strong','','Daya putus · '+formatDateTime(s.cutAt)));
+     point('Sebelum putus',s.before);point('Setelah putus',s.after);
+     if(s.restoredAt)box.append(createElement('p','','Daya kembali · '+formatDateTime(s.restoredAt)));
+   }
+   if(s.battery)box.append(createElement('p','','Baterai internal terakhir · '+s.battery.value+'% · '+formatDateTime(s.battery.ts)));
+   box.append(createElement('p','',s.vibrationTs?'Data sensor getaran · '+formatDateTime(s.vibrationTs):'Perangkat belum melaporkan data getaran.'));
+   if(save)setText('parkFeedback','Tersimpan. Acuan lama sudah direset.');
+ }catch(e){if(seq===parkSeq)setText('parkFeedback',e.message)}
+ finally{if(seq===parkSeq){parkBusy=false;$('parkSubmit').disabled=!parkLoaded}}
+}
+
 let zoneRows=[],zoneId=null,zoneSeq=0,zoneLayer=null,zoneDraft=null,zoneWriting=false;
 function zoneReset(){
  zoneSeq++;zoneRows=[];zoneId=null;zoneWriting=false;
@@ -5097,6 +5134,7 @@ function bindZones(){
 }
 
 function bindEvents() {
+    $('parkForm').onsubmit=e=>{e.preventDefault();parkingPanel(true)};
     bindZones();
     $('copyDash').onclick=copyPoint;
     $('copyLive').onclick=copyPoint;
@@ -5535,5 +5573,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.10.1
+   VERSION 1.11.0
    ===================================================== */

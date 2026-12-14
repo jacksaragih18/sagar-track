@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.10.1">
+    <link rel="stylesheet" href="./style.css?v=1.11.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.10.1"></script>
+    <script defer src="./app.js?v=1.11.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.10.1
+                Version 1.11.0
 
             </div>
 
@@ -1461,12 +1461,20 @@
 
                         </div>
 
-                        <div class="message info">
+                        <div class="park-watch">
+ <strong id="parkState">Memuat pemantauan…</strong>
+ <p id="parkChecked"></p>
+ <form id="parkForm">
+  <label>Mode keamanan parkir<select id="parkMode"><option value="off">Nonaktif</option><option value="auto">Otomatis saat ACC OFF</option><option value="manual">Manual sampai dinonaktifkan</option></select></label>
+  <label>Ambang perpindahan (meter)<input id="parkRadius" type="number" min="25" max="500" required step="1" value="50"></label>
+  <small>25–500 m. Dua posisi berbeda di luar ambang memicu peringatan. Mode manual tetap aktif ketika ACC ON. Simpan ulang untuk mengganti acuan.</small>
+  <button id="parkSubmit" class="btn btn-primary" disabled>Simpan pengaturan parkir</button>
+ </form>
+ <p id="parkFeedback" role="status"></p>
+ <div id="parkDetails"></div>
+ <small>Pemantauan daya tetap berjalan. Kecepatan deteksi mengikuti pembaruan GPS dan Cron. Periksa waktu posisi terakhir.</small>
+</div>
 
-                            Alarm otomatis dan pencatatan
-                            pemutusan daya masih dalam pengembangan.
-
-                        </div>
 
                     </div>
 
