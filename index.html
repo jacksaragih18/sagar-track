@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.3.0">
+    <link rel="stylesheet" href="./style.css?v=1.4.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.3.0"></script>
+    <script defer src="./app.js?v=1.4.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.3.0
+                Version 1.4.0
 
             </div>
 
@@ -799,7 +799,7 @@
 
                         <div class="detail-row">
 
-                            <span>Mode aktif</span>
+                            <span>Mode tersimpan</span>
 
                             <strong id="activeTrackingMode">-</strong>
 
@@ -1818,7 +1818,8 @@
                 </button>
 
                 <button class="tab-button"
-                        data-settings-tab="power">
+                        data-settings-tab="tracking">Tracking</button>
+                <button class="tab-button" data-settings-tab="power">
 
                     Power Management
 
@@ -2062,7 +2063,10 @@
 
             <!-- POWER MANAGEMENT -->
 
-            <div data-settings-panel="power" hidden>
+            <div data-settings-panel="tracking" hidden><article class="card"><div class="card-header"><h3>Mode Tracking</h3></div><div class="card-body">
+<div class="message info">Preferensi disimpan di D1. Belum ada perintah yang dikirim ke GPS.</div>
+<div class="settings-form-grid"><label>Mode tersimpan<select name="active_mode" disabled><option value="auto">Auto</option><option value="max">Max</option><option value="medium">Medium</option><option value="normal">Normal</option><option value="custom">Custom</option></select></label><label>Interval Quick (detik)<input name="quick_interval" type="number" min="1" disabled></label><label>Durasi Quick (detik)<input name="quick_duration" type="number" min="1" disabled></label><label>Interval Max (detik)<input name="max_interval" type="number" min="1" disabled></label><label>Interval Medium (detik)<input name="medium_interval" type="number" min="1" disabled></label><label>Interval Normal (detik)<input name="normal_interval" type="number" min="1" disabled></label><label>Custom • kontak ON (detik)<input name="custom_on_interval" type="number" min="1" disabled></label><label>Custom • kontak OFF (detik)<input name="custom_off_interval" type="number" min="1" disabled></label></div><button id="saveTrackingSettingsButton" class="btn btn-primary" disabled>Simpan Pengaturan</button> <output aria-live="polite"></output></div></article></div>
+<div data-settings-panel="power" hidden>
 
                 <article class="card">
 
@@ -2072,7 +2076,7 @@
 
                         <label class="switch-label">
 
-                            <input id="autoPowerManagement"
+                            <input id="autoPowerManagement" name="auto_enabled"
                                    type="checkbox"
                                    disabled>
 
@@ -2092,7 +2096,7 @@
 
                         </div>
 
-                        <h3>Kontak ON / OFF</h3>
+                        <label class="switch-label"><input type="checkbox" name="power_saving_enabled" disabled> Hemat daya</label><h3>Kontak ON / OFF</h3>
 
                         <div class="settings-form-grid">
 
@@ -2104,7 +2108,7 @@
 
                                 </label>
 
-                                <input id="ignitionOnDelay"
+                                <input id="ignitionOnDelay" name="ignition_on_delay" min="0"
                                        type="number"
                                        disabled>
 
@@ -2118,7 +2122,7 @@
 
                                 </label>
 
-                                <input id="ignitionOnInterval"
+                                <input id="ignitionOnInterval" name="ignition_on_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2132,7 +2136,7 @@
 
                                 </label>
 
-                                <input id="ignitionOffDelay"
+                                <input id="ignitionOffDelay" name="ignition_off_delay" min="0"
                                        type="number"
                                        disabled>
 
@@ -2146,7 +2150,7 @@
 
                                 </label>
 
-                                <input id="ignitionOffInterval"
+                                <input id="ignitionOffInterval" name="ignition_off_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2166,7 +2170,7 @@
 
                                 </label>
 
-                                <input id="park10Interval"
+                                <input id="park10Interval" name="park_10min_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2180,7 +2184,7 @@
 
                                 </label>
 
-                                <input id="park30Interval"
+                                <input id="park30Interval" name="park_30min_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2194,7 +2198,7 @@
 
                                 </label>
 
-                                <input id="park1HourInterval"
+                                <input id="park1HourInterval" name="park_1hour_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2208,7 +2212,7 @@
 
                                 </label>
 
-                                <input id="park2HourInterval"
+                                <input id="park2HourInterval" name="park_2hour_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2228,7 +2232,7 @@
 
                                 </label>
 
-                                <input id="lowVoltageInterval"
+                                <input id="lowVoltageInterval" name="low_voltage_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2242,7 +2246,7 @@
 
                                 </label>
 
-                                <input id="suspiciousMotionInterval"
+                                <input id="suspiciousMotionInterval" name="suspicious_motion_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2256,7 +2260,7 @@
 
                                 </label>
 
-                                <input id="powerCutInterval"
+                                <input id="powerCutInterval" name="power_cut_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2270,7 +2274,7 @@
 
                                 </label>
 
-                                <input id="criticalBatteryInterval"
+                                <input id="criticalBatteryInterval" name="critical_battery_interval" min="1"
                                        type="number"
                                        disabled>
 
@@ -2290,7 +2294,7 @@
 
                                 </label>
 
-                                <input id="lowVoltageThreshold"
+                                <input id="lowVoltageThreshold" name="low_voltage_threshold" min="0.1"
                                        type="number"
                                        step="0.1"
                                        disabled>
@@ -2305,7 +2309,7 @@
 
                                 </label>
 
-                                <input id="criticalVoltageThreshold"
+                                <input id="criticalVoltageThreshold" name="critical_voltage_threshold" min="0.1"
                                        type="number"
                                        step="0.1"
                                        disabled>
@@ -2320,7 +2324,7 @@
 
                                 </label>
 
-                                <input id="lowBatteryPercent"
+                                <input id="lowBatteryPercent" name="low_battery_percent" min="0" max="100"
                                        type="number"
                                        disabled>
 
@@ -2334,7 +2338,7 @@
 
                                 </label>
 
-                                <input id="criticalBatteryPercent"
+                                <input id="criticalBatteryPercent" name="critical_battery_percent" min="0" max="100"
                                        type="number"
                                        disabled>
 
@@ -2342,13 +2346,7 @@
 
                         </div>
 
-                        <button id="savePowerSettingsButton"
-                                class="btn btn-primary"
-                                disabled>
-
-                            Simpan Pengaturan
-
-                        </button>
+                        <button id="savePowerSettingsButton" class="btn btn-primary" disabled>Simpan Pengaturan</button> <output aria-live="polite"></output>
 
                     </div>
 
@@ -2359,140 +2357,9 @@
 
             <!-- NOTIFICATION SETTINGS -->
 
-            <div data-settings-panel="alerts" hidden>
-
-                <article class="card">
-
-                    <div class="card-header">
-
-                        <h3>Pengaturan Notifikasi</h3>
-
-                    </div>
-
-                    <div class="card-body">
-
-                        <p>
-
-                            Pengaturan berikut belum dapat diubah.
-
-                        </p>
-
-                        <div class="detail-list">
-
-                            <label class="detail-row">
-
-                                <span>Kontak ON / OFF</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>GPS Online / Offline</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Gerakan mencurigakan</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Getaran kendaraan</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Geofence</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Pemutusan daya GPS</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Tegangan aki rendah</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Baterai internal rendah</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Batas kecepatan</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Kontrol relay</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Kuota internet rendah</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                            <label class="detail-row">
-
-                                <span>Masa aktif paket internet</span>
-
-                                <input type="checkbox" disabled>
-
-                            </label>
-
-                        </div>
-
-                        <button id="saveNotificationSettingsButton"
-                                class="btn btn-primary"
-                                disabled>
-
-                            Simpan Pengaturan
-
-                        </button>
-
-                    </div>
-
-                </article>
-
-            </div>
-
-
-            <!-- ACCOUNT SETTINGS -->
+            <div data-settings-panel="alerts" hidden><article class="card"><div class="card-header"><h3>Pengaturan Notifikasi</h3></div>
+<div class="card-body"><p>Atur saluran dan jeda antarperingatan sejenis. Pengiriman bergantung pada layanan notifikasi.</p>
+<div id="alertRows"></div><button id="saveNotificationSettingsButton" class="btn btn-primary" disabled>Simpan Pengaturan</button> <output aria-live="polite"></output></div></article></div><!-- ACCOUNT SETTINGS -->
 
             <div data-settings-panel="account" hidden>
 

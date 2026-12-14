@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.3.0
+   VERSION 1.4.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.3.0",
+    VERSION: "1.4.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -506,6 +506,7 @@ function resetPrivateState() {
     STATE.locationErrors.clear();
 
     STATE.vehicleSettings = null;
+    resetEditors();
     STATE.appSettings = null;
     STATE.internet = null;
 
@@ -1450,6 +1451,7 @@ async function selectVehicle(id) {
     STATE.vehicleScope = String(vehicle.id);
 
     STATE.vehicleSettings = null;
+    resetEditors();
     STATE.internet = null;
 
     STATE.securityEvents = [];
@@ -3487,6 +3489,8 @@ function stopPlayback(reset = false) {
    ===================================================== */
 
 async function loadVehicleSettings() {
+    resetEditors();
+    const revision=settingsRevision;
     if (!STATE.vehicleId) {
         return;
     }
@@ -3508,13 +3512,14 @@ async function loadVehicleSettings() {
         return;
     }
 
+    if(revision!==settingsRevision) return;
     STATE.vehicleSettings =
         data.settings ||
         data.data ||
         data;
 
     renderTrackingModes();
-    renderPowerSettings();
+    renderEditors();
 }
 
 function renderTrackingModes() {
@@ -3522,6 +3527,10 @@ function renderTrackingModes() {
         STATE.vehicleSettings?.tracking_modes ||
         {};
 
+    document.querySelectorAll("[data-tracking-mode] small").forEach(el=>{
+        const mode=el.parentElement.dataset.trackingMode;
+        if(mode!=="auto") el.textContent=formatInterval(tracking[mode+"_interval"]);
+    });
     const active =
         tracking.active_mode || null;
 
@@ -3566,101 +3575,119 @@ function renderTrackingModes() {
 
     setText(
         "quickTrackingStatus",
-        "Kontrol interval belum diaktifkan"
+        "Ubah preferensi di Pengaturan → Tracking. Perintah ke GPS belum aktif."
     );
 }
 
-function renderPowerSettings() {
-    const settings =
-        STATE.vehicleSettings?.power_settings ||
-        {};
 
-    const fields = {
-        ignitionOnDelay:
-            "ignition_on_delay",
-
-        ignitionOnInterval:
-            "ignition_on_interval",
-
-        ignitionOffDelay:
-            "ignition_off_delay",
-
-        ignitionOffInterval:
-            "ignition_off_interval",
-
-        park10Interval:
-            "park_10min_interval",
-
-        park30Interval:
-            "park_30min_interval",
-
-        park1HourInterval:
-            "park_1hour_interval",
-
-        park2HourInterval:
-            "park_2hour_interval",
-
-        lowVoltageInterval:
-            "low_voltage_interval",
-
-        suspiciousMotionInterval:
-            "suspicious_motion_interval",
-
-        powerCutInterval:
-            "power_cut_interval",
-
-        criticalBatteryInterval:
-            "critical_battery_interval",
-
-        lowVoltageThreshold:
-            "low_voltage_threshold",
-
-        criticalVoltageThreshold:
-            "critical_voltage_threshold",
-
-        lowBatteryPercent:
-            "low_battery_percent",
-
-        criticalBatteryPercent:
-            "critical_battery_percent"
-    };
-
-    for (
-        const [id, key]
-        of Object.entries(fields)
-    ) {
-        const element = $(id);
-
-        if (!element) {
+const alertNames = {
+ external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
+ geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
+ gps_offline:"GPS terputus",gps_online:"GPS terhubung",ignition_off:"Kontak mati",ignition_on:"Kontak menyala",
+ internal_battery_critical:"Baterai internal kritis",internal_battery_low:"Baterai internal rendah",
+ overspeed:"Melebihi batas kecepatan",package_expiry:"Paket akan berakhir",power_cut:"Daya terputus",
+ power_cut_displacement:"Berpindah saat daya terputus",power_restored:"Daya tersambung kembali",
+ quota_critical:"Kuota kritis",quota_low:"Kuota rendah",relay_failed:"Relay gagal",
+ relay_locked:"Relay terkunci",relay_unlocked:"Relay terbuka",sim_expiry:"Masa aktif SIM berakhir",
+ suspicious_motion:"Gerakan mencurigakan",tracking_interval_failed:"Perubahan interval gagal",
+ tracking_mode_changed:"Mode tracking berubah",vibration:"Getaran"
+};
+const panels = {tracking_modes:"tracking",power_settings:"power",notification_settings:"alerts"};
+let settingsRevision = 0;
+function resetEditors(){
+    settingsRevision++;
+    for(const tab of Object.values(panels)){
+        const panel=document.querySelector('[data-settings-panel="'+tab+'"]');
+        if(!panel) continue;
+        panel.querySelectorAll("input,select,button").forEach(el=>{
+            el.disabled=true;
+            if(el.type==="checkbox") el.checked=false;
+            else if(el.tagName!=="BUTTON") el.value="";
+        });
+        panel.querySelector("output").textContent="Menunggu data kendaraan…";
+    }
+    $("alertRows")?.replaceChildren();
+}
+function renderEditors(){
+    const data=STATE.vehicleSettings;
+    const revision=settingsRevision;
+    if(String(data.vehicle_id)!==String(STATE.vehicleId)) return;
+    for(const [section,tab] of Object.entries(panels)){
+        const panel=document.querySelector('[data-settings-panel="'+tab+'"]');
+        const output=panel.querySelector("output");
+        const button=panel.querySelector("button");
+        const current=data[section];
+        if(!current || (tab==="alerts" && !current.length)){
+            output.textContent="Data belum tersedia untuk kendaraan ini.";
             continue;
         }
-
-        if (
-            ["INPUT", "SELECT"]
-                .includes(element.tagName)
-        ) {
-            element.value =
-                settings[key] ?? "";
-
-            element.disabled = true;
-
-        } else {
-            element.textContent =
-                settings[key] ?? "-";
+        const rows=tab==="alerts"?current:[current];
+        if(tab==="alerts"){
+            $("alertRows").replaceChildren(...rows.map(row=>{
+                const group=document.createElement("fieldset");
+                group.innerHTML='<legend></legend><label><input type="checkbox" name="is_enabled"> Aktif</label><label><input type="checkbox" name="website_enabled"> Web</label><label><input type="checkbox" name="telegram_enabled"> Telegram</label><label>Jeda (detik) <input type="number" min="0" name="cooldown_seconds"></label>';
+                group.querySelector("legend").textContent=Object.hasOwn(alertNames,row.notification_type)?alertNames[row.notification_type]:row.notification_type;
+                return group;
+            }));
         }
-    }
-
-    if ($("autoPowerManagement")) {
-        $("autoPowerManagement").checked =
-            booleanOrNull(
-                settings.auto_enabled
-            ) === true;
-
-        $("autoPowerManagement").disabled =
-            true;
+        const groups=tab==="alerts"?Array.from(panel.querySelectorAll("fieldset")):[panel];
+        const controls=Array.from(panel.querySelectorAll("input,select"));
+        groups.forEach((group,i)=>group.querySelectorAll("input,select").forEach(el=>{
+            el.disabled=false;
+            if(el.type==="checkbox") el.checked=Number(rows[i][el.name])===1;
+            else {
+                el.required=true;
+                el.value=rows[i][el.name]??"";
+            }
+        }));
+        button.disabled=false;
+        output.textContent="";
+        panel.oninput=()=>{output.textContent="Perubahan belum disimpan.";};
+        button.onclick=async()=>{
+            if(revision!==settingsRevision || button.disabled) return;
+            if(controls.some(el=>!el.reportValidity())) return;
+            const items=groups.map((group,i)=>{
+                const obj=tab==="alerts"?{notification_type:rows[i].notification_type}:{};
+                group.querySelectorAll("input,select").forEach(el=>{
+                    obj[el.name]=el.type==="checkbox"?Number(el.checked):el.type==="number"?el.valueAsNumber:el.value;
+                });
+                return obj;
+            });
+            const values=tab==="alerts"?items:items[0];
+            if(tab==="power" && (values.critical_voltage_threshold>=values.low_voltage_threshold ||
+                values.critical_battery_percent>=values.low_battery_percent)){
+                output.textContent="Ambang kritis harus lebih kecil dari ambang rendah.";
+                return;
+            }
+            button.disabled=true;
+            controls.forEach(el=>el.disabled=true);
+            output.textContent="Menyimpan…";
+            try{
+                const saved=await api(vehiclePath("settings"),{method:"POST",body:{section,values}});
+                if(revision!==settingsRevision) return;
+                if(!saved.success || saved.section!==section || String(saved.vehicle_id)!==String(STATE.vehicleId))
+                    throw new Error("Respons penyimpanan tidak sesuai.");
+                items.forEach((item,i)=>Object.assign(rows[i],item));
+                if(tab==="tracking"){
+                    Object.assign(current,{command_status:"not_applied",desired_interval:null});
+                    renderTrackingModes();
+                }
+                output.textContent="Tersimpan di D1.";
+                toast("Pengaturan tersimpan","Preferensi kendaraan diperbarui di D1.","success");
+            }catch(err){
+                if(revision===settingsRevision){
+                    output.textContent=err.message;
+                    if(err.status===401) handleError(err);
+                }
+            }finally{
+                if(revision===settingsRevision){
+                    controls.forEach(el=>el.disabled=false);
+                    button.disabled=false;
+                }
+            }
+        };
     }
 }
-
 /* =====================================================
    26. SECURITY
    ===================================================== */
@@ -5091,5 +5118,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.3.0
+   VERSION 1.4.0
    ===================================================== */
