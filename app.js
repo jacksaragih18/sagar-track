@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.6.0
+   VERSION 1.7.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.6.0",
+    VERSION: "1.7.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -509,6 +509,7 @@ function resetPrivateState() {
     resetEditors();
     STATE.appSettings = null;
     STATE.internet = null;
+    clearQuota();
 
     STATE.notifications = [];
     STATE.securityEvents = [];
@@ -1453,6 +1454,7 @@ async function selectVehicle(id) {
     STATE.vehicleSettings = null;
     resetEditors();
     STATE.internet = null;
+    clearQuota();
 
     STATE.securityEvents = [];
     STATE.relayLogs = [];
@@ -3980,7 +3982,84 @@ function renderEvents(
    27. INTERNET AND QUOTA
    ===================================================== */
 
+let quotaRead=0;
+function clearQuota(){
+    quotaRead++;
+    $('quotaDialog')?.close();
+    for(const id of ['adjustQuotaButton','addPackageButton','simEdit'])setDisabled(id,true);
+    for(const id of ['quotaHeadline','quotaHint','quotaWarnings','simOperator','simPhoneNumber','simIccid','simActiveUntil','remainingQuota','quotaDataSource','packageList','dataUsageToday','dataUsageWeek','dataUsageMonth'])setText(id,'—');
+    $('quotaBar').value=0;
+}
+function quotaPanel(d){
+    const has=!!d.sim_card,active=(d.packages||[]).filter(p=>p.current);
+    const alertText=(d.alerts||[]).join(' ');
+    setText('quotaWarnings',!has?'SIM belum terdaftar.':alertText||'Tidak ada peringatan berdasarkan catatan saat ini.');
+    setText('quotaHeadline',d.total_mb?formatNumber(d.remaining_quota_mb,2)+' MB tersisa':'Belum ada paket aktif');
+    setText('quotaHint',alertText||(d.nearest?'Berakhir terdekat '+formatDateTime(d.nearest):'Catatan manual'));
+    $('quotaBar').value=d.total_mb?100*d.remaining_quota_mb/d.total_mb:0;
+    for(const [id,op] of [['simEdit','prefs'],['addPackageButton','add'],['adjustQuotaButton','balance']]){
+        setDisabled(id,!has||(op==='balance'&&!active.length));
+        $(id).onclick=()=>editQuota(op,d,active);
+    }
+}
+function editQuota(op,d,active){
+    if(STATE.internet!==d)return;
+    quotaRead++;
+    const dialog=$('quotaDialog'),form=$('quotaForm'),sim=d.sim_card,prefs=d.quota_settings;
+    const f=n=>form.elements.namedItem(n),put=(n,v)=>{f(n).value=v??''};
+    const dateValue=t=>t?new Date((t+25200)*1000).toISOString().slice(0,16):'';
+    const selection=STATE.selectionGeneration,session=STATE.sessionGeneration;
+    const current=()=>selection===STATE.selectionGeneration&&session===STATE.sessionGeneration;
+    form.reset();
+    setText('quotaError','');
+    setText('quotaTitle',({prefs:'SIM dan pengingat',add:'Catat paket internet',balance:'Perbarui saldo paket'})[op]);
+    form.querySelectorAll('fieldset').forEach(g=>{g.hidden=g.disabled=g.dataset.kind!==op});
+    if(op==='prefs'){
+        put('operator',sim.operator);put('phone',sim.phone_number);put('until',dateValue(sim.active_until));
+        put('low',prefs.low_quota_percent);put('critical',prefs.critical_quota_percent);
+        put('days',prefs.expiry_reminder_days);put('simdays',prefs.sim_expiry_reminder_days);
+        f('warn').checked=!!prefs.quota_alert_enabled;f('expiry').checked=!!prefs.expiry_alert_enabled;
+    }
+    if(op==='balance'){
+        f('pkg').replaceChildren(...active.map(x=>new Option((x.package_name||'Paket')+' • '+x.balance+' MB • #'+x.id,x.id)));
+        f('pkg').onchange=()=>{const x=active.find(y=>y.id===Number(f('pkg').value));put('balance',x.balance);f('balance').max=x.quota_mb;};
+        f('pkg').onchange();
+    }
+    const submit=$('quotaSave');
+    submit.disabled=false;
+    dialog.oncancel=e=>{if(submit.disabled)e.preventDefault()};
+    $('quotaCancel').onclick=()=>{if(!submit.disabled)dialog.close()};
+    form.onsubmit=async e=>{
+        e.preventDefault();
+        if(submit.disabled||!current())return;
+        const str=n=>f(n).value.trim(),num=n=>Number(str(n)),time=n=>str(n)?Date.parse(str(n)+':00+07:00')/1000:null;
+        const body={op,sim_id:sim.id};
+        if(op==='add'){
+            Object.assign(body,{name:str('pkgname'),kind:str('kind'),mb:num('mb'),price:num('price'),end:time('end')});
+            if(body.kind==='replacement'&&active.length&&!confirm('Nonaktifkan semua paket lama dan catat paket pengganti?'))return;
+        }else if(op==='balance'){
+            const x=active.find(y=>y.id===num('pkg'));
+            Object.assign(body,{pkg:x.id,rev:x.revision??0,kind:str('method'),mb:num('balance')});
+            if(body.kind==='usage'&&body.mb>x.balance){setText('quotaError','Untuk kenaikan saldo, gunakan Koreksi saldo saja.');return}
+            if(body.kind==='usage'&&!confirm('Catat selisih '+formatNumber(x.balance-body.mb,3)+' MB sebagai pemakaian hari ini?'))return;
+        }else Object.assign(body,{operator:str('operator'),phone:str('phone'),until:time('until'),low:num('low'),critical:num('critical'),days:num('days'),simdays:num('simdays'),warn:Number(f('warn').checked),expiry:Number(f('expiry').checked)});
+        submit.disabled=true;
+        try{
+            const saved=await api(vehiclePath('internet'),{method:'POST',body});
+            if(!current())return;
+            if(saved.success!==true||String(saved.vehicle_id)!==String(STATE.vehicleId))throw Error('Respons tidak sesuai.');
+            dialog.close();clearQuota();
+            toast('Tersimpan','Catatan kuota diperbarui.','success');
+            await loadInternet().catch(handleError);
+        }catch(err){
+            if(current()){setText('quotaError',err.message);if(err.status===401)handleError(err)}
+        }finally{if(current())submit.disabled=false}
+    };
+    dialog.showModal();
+}
+
 async function loadInternet() {
+    const requestId=++quotaRead;
     if (!STATE.vehicleId) {
         return;
     }
@@ -4002,6 +4081,7 @@ async function loadInternet() {
         return;
     }
 
+    if(requestId!==quotaRead)return;
     STATE.internet =
         data.internet ||
         data.data ||
@@ -4012,6 +4092,7 @@ async function loadInternet() {
 
 function renderInternet() {
     const data = STATE.internet || {};
+    quotaPanel(data);
 
     const sim =
         data.sim ||
@@ -4046,7 +4127,7 @@ function renderInternet() {
         "remainingQuota",
 
         remaining === null
-            ? "Belum dihitung"
+            ? "—"
             : formatNumber(remaining, 2)
     );
 
@@ -4054,8 +4135,8 @@ function renderInternet() {
         "quotaDataSource",
 
         remaining === null
-            ? "Perhitungan kuota belum aktif"
-            : "Estimasi, bukan saldo operator"
+            ? "Belum ada saldo paket aktif"
+            : "Saldo manual dari "+formatNumber(data.total_mb,2)+" MB • cek by.U untuk saldo terbaru"
     );
 
     const packages = getArray(
@@ -4096,6 +4177,7 @@ function renderPackages(packages) {
     }
 
     for (const item of packages) {
+        const card=STATE.internet;
         const row = createElement(
             "div",
             "package-item"
@@ -4109,22 +4191,21 @@ function renderPackages(packages) {
                 "div",
                 "package-name",
 
-                item.package_name ||
-                "Paket Internet"
+                (item.package_name || "Paket Internet")+" • #"+item.id
             ),
 
             createElement(
                 "div",
                 "package-detail",
 
-                `${formatNumber(item.quota_mb)} MB · ${formatMoney(item.price)}`
+                `${formatNumber(item.balance,2)} / ${formatNumber(item.quota_mb,2)} MB · ${formatMoney(item.price)}`
             ),
 
             createElement(
                 "div",
                 "package-detail",
 
-                `Berakhir: ${formatDateTime(item.expires_at)}`
+                `Berakhir ${formatDateTime(item.expires_at)} · Saldo dicatat ${formatDateTime(item.recorded_at||item.purchased_at)}`
             )
         );
 
@@ -4132,9 +4213,7 @@ function renderPackages(packages) {
             numberOrNull(item.expires_at) !== null &&
             Number(item.expires_at) <= nowSeconds();
 
-        const active =
-            booleanOrNull(item.is_active) === true &&
-            !expired;
+        const active = !!item.current;
 
         row.append(
             content,
@@ -4152,6 +4231,19 @@ function renderPackages(packages) {
             )
         );
 
+        if(active){
+            const archive=createElement("button","btn btn-secondary","Arsipkan");
+            archive.type="button";
+            archive.onclick=async()=>{
+                if(STATE.internet!==card||!confirm("Arsipkan paket #"+item.id+"? Saldo paket keluar dari total. Riwayat tetap ada. Tindakan ini tidak bisa dibatalkan lewat dashboard."))return;
+                archive.disabled=true;
+                try{
+                    await api(vehiclePath("internet"),{method:"POST",body:{op:"archive",sim_id:card.sim_card.id,pkg:item.id}});
+                    await loadInternet();
+                }catch(err){archive.disabled=false;handleError(err)}
+            };
+            row.appendChild(archive);
+        }
         container.appendChild(row);
     }
 }
@@ -4635,6 +4727,7 @@ async function loadCurrentPageData() {
    31. AUTO REFRESH
    ===================================================== */
 
+let lastQuotaRefresh=0;
 function startAutoRefresh() {
     stopAutoRefresh();
 
@@ -4661,6 +4754,10 @@ function startAutoRefresh() {
                     renderSecurity();
                 }
 
+                if(["internet","dashboard"].includes(STATE.currentPage)&&!$("quotaDialog").open&&Date.now()-lastQuotaRefresh>60000){
+                    lastQuotaRefresh=Date.now();
+                    await loadInternet();
+                }
                 await loadNotifications();
 
             } catch (error) {
@@ -5221,5 +5318,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.6.0
+   VERSION 1.7.0
    ===================================================== */
