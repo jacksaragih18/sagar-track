@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.15.2">
+    <link rel="stylesheet" href="./style.css?v=1.16.1">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.15.2"></script>
+    <script defer src="./app.js?v=1.16.1"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.15.2
+                Version 1.16.1
 
             </div>
 
@@ -1410,7 +1410,7 @@
  <button id="vrRefresh" class="btn btn-secondary">Perbarui</button></div>
  <div class="button-group"><button id="relayLockButton" class="btn btn-secondary" disabled>Kunci virtual</button>
  <button id="relayUnlockButton" class="btn btn-secondary" disabled>Buka virtual</button></div>
- <small>Perlu GPS online, ACC OFF dan kecepatan 0 km/jam dengan posisi valid dalam 120 detik terakhir.</small>
+ <small>Kunci normal memerlukan GPS online, ACC OFF dan 0 km/jam. Data maksimal 120 detik. Saat ACC ON atau bergerak, tersedia permintaan darurat tertunda.</small>
  <p id="vrPending"></p>
  <div class="button-group"><button id="vrApprove" class="btn btn-primary" hidden>Tinjau permintaan</button>
  <button id="vrCancel" class="btn btn-secondary" hidden>Tolak</button></div>
@@ -1464,6 +1464,12 @@
  <p id="parkChecked"></p>
  <form id="parkForm">
   <label>Mode keamanan parkir<select id="parkMode"><option value="off">Nonaktif</option><option value="auto">Otomatis saat ACC OFF</option><option value="manual">Manual sampai dinonaktifkan</option></select></label>
+  <label>Notifikasi getaran saat parkir<select id="parkVib">
+   <option value="pair">Berulang · 2 laporan dalam 90 detik</option>
+   <option value="direct">Langsung · 1 laporan</option>
+   <option value="record">Hanya catat di panel</option>
+  </select></label>
+  <small>Mode berulang memerlukan dua laporan berjarak 10–90 detik, lalu jeda 10 menit. Getaran tunggal tidak memicu notifikasi. Alarm perpindahan dan daya tetap terpisah.</small>
   <label>Ambang perpindahan (meter)<input id="parkRadius" type="number" min="25" max="500" required step="1" value="50"></label>
   <small>25–500 m. Dua posisi berbeda di luar ambang memicu peringatan. Mode manual tetap aktif ketika ACC ON. Simpan ulang untuk mengganti acuan.</small>
   <button id="parkSubmit" class="btn btn-primary" disabled>Simpan pengaturan parkir</button>
@@ -2632,9 +2638,10 @@
 </form></dialog>
 <dialog id="vrDialog" aria-labelledby="vrTitle">
  <form id="vrForm"><h3 id="vrTitle"></h3>
- <p>Hanya status simulasi yang berubah. Starter fisik tidak terpengaruh.</p>
- <label>Kata sandi akun<input type="password" id="vrPassword" required maxlength="128" autocomplete="off"></label>
+ <p id="vrHelp" role="status"></p>
+ <label id="vrWordBox" hidden>Ketik KONFIRMASI<input id="vrWord" autocomplete="off" pattern="KONFIRMASI" maxlength="10"></label>
+ <label id="vrPassBox">Kata sandi akun<input type="password" id="vrPassword" required maxlength="128" autocomplete="off"></label>
  <div class="button-group"><button type="button" id="vrBack" class="btn btn-secondary">Batal</button>
- <button class="btn btn-primary" type="submit">Konfirmasi simulasi</button></div></form></dialog>
+ <button class="btn btn-primary" id="vrSubmit" type="submit">Konfirmasi simulasi</button></div></form></dialog>
 </body>
 </html>

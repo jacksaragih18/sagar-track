@@ -3902,3 +3902,10 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #vrLogs{max-height:360px;overflow:auto}
 #vrLogs>div{padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
 #vrPending,#vrNotice{overflow-wrap:anywhere;font-size:14px}
+
+#vrDialog{max-height:90dvh;overflow:auto}
+#vrForm{display:grid;gap:16px}
+#vrForm [hidden]{display:none!important}
+#vrHelp,#vrPending{line-height:1.6}
+#vrForm input{padding:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px}
+#vrForm[data-stage=warning] h3,#vrForm[data-stage=finish] h3{color:#db8532}

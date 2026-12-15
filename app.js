@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.15.2
+   VERSION 1.16.1
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.15.2",
+    VERSION: "1.16.1",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -5008,7 +5008,7 @@ function resetParking(){
 }
 async function parkingPanel(save=false){
  if(!STATE.vehicleId||parkBusy)return;
- const body=save?{mode:$('parkMode').value,radius:$('parkRadius').valueAsNumber}:null;
+ const body=save?{mode:$('parkMode').value,vibrationFilter:$('parkVib').value,radius:$('parkRadius').valueAsNumber}:null;
  if(save&&body.mode==='manual'&&!confirm('Mulai pemantauan dari posisi valid berikutnya? Mode manual tetap aktif saat berkendara sampai kamu mematikannya.'))return;
  const seq=++parkSeq;
  parkBusy=save;
@@ -5017,7 +5017,7 @@ async function parkingPanel(save=false){
    const d=await api(vehiclePath('parking'),save?{method:'POST',body}:{});
    if(seq!==parkSeq)return;
    if(!parkLoaded||save){
-     $('parkMode').value=d.mode;$('parkRadius').value=d.radius;parkLoaded=true;
+     $('parkMode').value=d.mode;$('parkRadius').value=d.radius;$('parkVib').value=d.state.vibrationFilter||'pair';parkLoaded=true;
    }
    const s=d.state,box=$('parkDetails');
    setText('parkState',d.label+' · '+d.radius+' m');
@@ -5042,7 +5042,9 @@ async function parkingPanel(save=false){
    }
    if(s.battery)box.append(createElement('p','','Baterai internal terakhir · '+s.battery.value+'% · '+formatDateTime(s.battery.ts)));
    box.append(createElement('p','',s.vibrationTs?'Data sensor getaran · '+formatDateTime(s.vibrationTs):'Perangkat belum melaporkan data getaran.'));
-   if(save)setText('parkFeedback','Tersimpan. Acuan lama sudah direset.');
+   if(s.vibRaw)box.append(createElement('p','','Getaran terakhir saat parkir · '+formatDateTime(s.vibRaw)+' · '+(s.vibNote||'Tercatat')));
+   if(s.vibQuietUntil>d.checked)box.append(createElement('p','','Jeda getaran hingga '+formatDateTime(s.vibQuietUntil)));
+   if(save)setText('parkFeedback',d.filterOnly?'Filter tersimpan. Acuan parkir tetap.':'Tersimpan. Acuan lama sudah direset.');
  }catch(e){if(seq===parkSeq)setText('parkFeedback',e.message)}
  finally{if(seq===parkSeq){parkBusy=false;$('parkSubmit').disabled=!parkLoaded}}
 }
@@ -5676,21 +5678,31 @@ function vrReset(){
 }
 function vrButtons(){
  const s=vrState,disabled=vrBusy||!s?.ready;
- $('vrMode').disabled=disabled;
+ const waiting=s?.pending==='wait';
+ $('vrMode').disabled=disabled||waiting;
+ $('vrCancel').textContent=waiting?'Batalkan penguncian':'Tolak';
  $('vrMode').textContent=s?.enabled?vrNames.disable:vrNames.enable;
  $('vrApprove').hidden=$('vrCancel').hidden=!s?.pending;
+ if(waiting)$('vrApprove').hidden=true;
  $('vrApprove').disabled=$('vrCancel').disabled=disabled;
  $('relayLockButton').disabled=disabled||!s?.enabled||s.locked||!!s.pending;
  $('relayUnlockButton').disabled=disabled||!s?.enabled||!s.locked||!!s.pending;
 }
 async function vrLoad(intent=null){
- if(!STATE.vehicleId||vrBusy)return;
+ if(!STATE.vehicleId||vrBusy||(!intent&&$('vrDialog').open))return;
  const seq=++vrSeq;
  vrBusy=true;vrButtons();
  try{
    if(intent){
-     const msg=await api(vehiclePath('relay-sim'),{method:'POST',body:intent,timeout:30000}).catch(e=>({message:e.message}));
+     const msg=await api(vehiclePath('relay-sim'),{method:'POST',body:intent,timeout:90000}).catch(e=>({message:e.message}));
      intent.password='';
+     if(seq!==vrSeq)return;
+     if(msg.stage&&$('vrDialog').open&&vrIntent){
+       setText('vrNotice','');vrIntent={...vrIntent,ticket:msg.ticket,until:msg.until};
+       vrShow(msg.stage==='again'?'warning':'finish',msg);
+       return;
+     }
+     $('vrDialog').close();vrIntent=null;
      if(seq!==vrSeq)return;
      setText('vrNotice',msg.message);
    }
@@ -5698,7 +5710,7 @@ async function vrLoad(intent=null){
    if(seq!==vrSeq)return;
    vrState=d;
    setText('vrLabel',!d.ready?'Verifikasi akun tidak tersedia':!d.enabled?'Simulasi nonaktif':d.locked?'Simulasi · Terkunci virtual':'Simulasi · Terbuka virtual');
-   setText('vrPending',d.pending?'Telegram meminta '+vrNames[d.pending]+' · hingga '+formatDateTime(d.deadline):'');
+   setText('vrPending',d.pending==='wait'?'Menunggu ACC OFF dan 0 km/jam hingga '+formatDateTime(d.deadline)+'. Quick Tracking dikelola terpisah di Smart Parking.':d.pending?'Telegram meminta '+vrNames[d.pending]+' · hingga '+formatDateTime(d.deadline):'');
    const box=$('vrLogs');box.replaceChildren();
    if(!d.logs.length)box.textContent='Belum ada percobaan simulasi.';
    for(const item of d.logs){
@@ -5710,6 +5722,20 @@ async function vrLoad(intent=null){
    if(seq===vrSeq){vrState=null;setText('vrLabel','Perbarui status simulasi');setText('vrNotice',e.message)}
  }finally{if(seq===vrSeq){vrBusy=false;vrButtons()}}
 }
+function vrShow(stage,msg={}){
+ const dialog=$('vrDialog'),form=$('vrForm'),pass=$('vrPassword'),word=$('vrWord');
+ const warn=stage==='warning',finish=stage==='finish',secret=!warn&&!finish;
+ form.reset();form.dataset.stage=stage;
+ $('vrPassBox').hidden=pass.disabled=!secret;pass.required=secret;
+ $('vrWordBox').hidden=word.disabled=!finish;word.required=finish;
+ $('vrBack').textContent=warn?'Tidak, batalkan':'Batal';
+ $('vrSubmit').disabled=false;$('vrBack').disabled=false;
+ $('vrSubmit').textContent=warn?'Ya, lanjutkan':finish?'Aktifkan darurat':stage==='again'?'Verifikasi ulang':'Lanjutkan';
+ setText('vrTitle',warn?'Aktifkan mode darurat?':finish?'Konfirmasi darurat':stage==='again'?'Masukkan kembali kata sandi':vrNames[vrIntent.op]+(vrIntent.telegram?' · Telegram':''));
+ setText('vrHelp',warn?'ACC '+(msg.acc?'ON':'OFF')+' · '+msg.speed+' km/jam. Kunci virtual menunggu ACC OFF dan 0 km/jam maksimal 30 menit. Quick Tracking akan meminta interval GPS nyata 5 detik selama 30 menit.':finish?'Pelaporan GPS nyata akan diminta setiap 5 detik. Quick yang sudah aktif tetap mengikuti jadwal semula. Pembatalan kunci tidak menghentikan Quick. Relay fisik tetap sama.':stage==='again'?'Verifikasi kedua untuk permintaan darurat.':vrIntent.op==='cancel'?'Batalkan permintaan saja. Quick Tracking tetap terpisah.':vrIntent.op!=='lock'?'Relay fisik tidak berubah.':'Relay fisik tidak berubah. Jika ACC OFF dan kecepatan 0 km/jam, kata sandi langsung memproses kunci virtual.');
+ if(!dialog.open)dialog.showModal();
+ (warn?$('vrBack'):finish?word:pass).focus();
+}
 function vrBind(){
  const dlg=$('vrDialog'),form=$('vrForm');
  for(const [id,act] of [['vrMode','mode'],['relayLockButton','lock'],['relayUnlockButton','unlock'],['vrApprove','approve'],['vrCancel','cancel']]){
@@ -5719,14 +5745,18 @@ function vrBind(){
      if(!op)return;
      vrIntent={op,rev:vrState.rev,telegram:act==='approve',confirm:true};
      setText('vrTitle',vrNames[op]+(vrIntent.telegram?' · Telegram':''));
-     form.reset();dlg.showModal();$('vrPassword').focus();
+     vrShow('first');
    };
  }
  $('vrBack').onclick=()=>dlg.close();
- dlg.onclose=()=>{form.reset();vrIntent=null};
+ dlg.onclose=()=>{if(!dlg.open){form.reset();vrIntent=null}};dlg.oncancel=e=>{if($('vrSubmit').disabled)e.preventDefault()};
  form.onsubmit=e=>{
    e.preventDefault();if(!vrIntent||vrBusy)return;
-   const payload={...vrIntent,password:$('vrPassword').value};form.reset();dlg.close();vrIntent=null;
+   const stage=form.dataset.stage;
+   if(stage==='warning'){vrShow('again');return}
+   const payload={...vrIntent,...(stage==='finish'?{step:'finish',word:$('vrWord').value}:{password:$('vrPassword').value,...(stage==='again'?{step:'again',agree:true}:{})})};
+   form.reset();$('vrSubmit').disabled=true;$('vrBack').disabled=true;
+   setText('vrHelp','Memverifikasi dan memeriksa data terbaru…');
    setText('vrNotice','Memverifikasi…');vrLoad(payload);
  };
  $('vrRefresh').onclick=()=>{setText('vrNotice','');vrLoad()};
@@ -5777,5 +5807,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.15.2
+   VERSION 1.16.1
    ===================================================== */
