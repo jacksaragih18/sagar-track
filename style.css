@@ -3883,3 +3883,13 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #rideMap{height:310px;border-radius:12px;isolation:isolate}
 #rideMap[hidden]{display:none}
 @media(max-width:760px){.rideGrid,.rideFilters{grid-template-columns:1fr}#rideTotals{grid-template-columns:1fr 1fr;gap:7px}#rideList{max-height:175px}#rideMap{height:245px}}
+
+#smartPark{margin:18px 0}
+.guardGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;font-size:14px;line-height:1.65}
+.guardGrid select{display:block;width:100%;margin:8px 0 12px}
+.guardGrid p{margin:10px 0}
+.guardLine{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}
+#guardMap{height:290px;border-radius:12px;isolation:isolate}
+#guardMap[hidden]{display:none}
+#guardDetails a{color:#408dfc}
+@media(max-width:760px){.guardGrid{grid-template-columns:1fr}}

@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.13.0">
+    <link rel="stylesheet" href="./style.css?v=1.14.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.13.0"></script>
+    <script defer src="./app.js?v=1.14.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.13.0
+                Version 1.14.0
 
             </div>
 
@@ -1493,7 +1493,36 @@
 
             </div>
 
-            <article class="card">
+            <article class="card" id="smartPark">
+ <div class="card-header"><h3>Smart Parking</h3><button type="button" id="guardRefresh" class="btn btn-secondary">Perbarui</button></div>
+ <div class="card-body">
+  <div class="guardGrid">
+   <div>
+    <strong id="guardState">Memuat status…</strong>
+    <p id="guardTimer"></p>
+    <label for="guardMode">Pemantauan tambahan saat ACC OFF</label>
+    <select id="guardMode">
+      <option value="off">Nonaktif</option>
+      <option value="watch">Pantau rute dan peringatan</option>
+      <option value="auto">Pantau dan jalankan Quick otomatis</option>
+    </select>
+    <button id="guardSave" class="btn btn-primary" type="button">Simpan mode</button>
+    <p>Gunakan mode parkir Otomatis saat ACC OFF di atas. Dua posisi berbeda di luar radius memicu pencatatan. Quick otomatis memerlukan tracking AUTO. Jeda GPS saat parkir dapat memperlambat deteksi.</p>
+    <div class="guardLine"><button type="button" id="guardStart" class="btn btn-danger">Darurat · 10 menit</button>
+    <button type="button" id="guardStop" class="btn btn-secondary">Pulihkan interval</button></div>
+    <small>Darurat meminta interval 5 detik selama 10 menit. Tidak menghubungi pihak luar atau mengendalikan relay. Telegram /darurat</small>
+    <p id="guardNote" role="status"></p>
+   </div>
+   <div>
+    <label for="guardList">Rute saat kontak OFF · 20 kejadian terakhir</label>
+    <select id="guardList"></select>
+    <div id="guardMap" hidden></div>
+    <div id="guardDetails"></div>
+   </div>
+  </div>
+ </div>
+</article>
+<article class="card">
 
                 <div class="card-header">
 

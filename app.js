@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.13.0
+   VERSION 1.14.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.13.0",
+    VERSION: "1.14.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -495,7 +495,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();
+    zoneReset();resetParking();resetRides();resetGuard();
 
     stopAutoRefresh();
     stopPlayback();
@@ -1450,7 +1450,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();
+    zoneReset();resetParking();resetRides();resetGuard();
 
     clearDistance();
     STATE.vehicleId = vehicle.id;
@@ -3681,7 +3681,7 @@ const alertNames = {
  flespi_login:"Pengingat login flespi",flespi_api:"Gangguan akses API flespi",
  sim_changed:"Kartu SIM berbeda",
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
- trip_summary:"Ringkasan perjalanan",geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
+ parking_escalation:'Perpindahan berlanjut',trip_summary:"Ringkasan perjalanan",geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
  gps_offline:"GPS terputus",gps_online:"GPS terhubung",ignition_off:"Kontak mati",ignition_on:"Kontak menyala",
  internal_battery_critical:"Baterai internal kritis",internal_battery_low:"Baterai internal rendah",
  overspeed:"Melebihi batas kecepatan",package_expiry:"Paket akan berakhir",power_cut:"Daya terputus",
@@ -4814,7 +4814,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await Promise.all([loadSecurity(),parkingPanel(),zoneLoad(null,true)]);
+                await Promise.all([loadSecurity(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
 
                 break;
 
@@ -4870,7 +4870,7 @@ function startAutoRefresh() {
                 if (
                     STATE.currentPage === "security"
                 ) {
-                    await Promise.all([parkingPanel(),loadSecurity()]);
+                    await Promise.all([parkingPanel(),loadSecurity(),loadGuard()]);
                     if($("zoneForm").hidden)await zoneLoad();
                 }
 
@@ -5149,6 +5149,8 @@ function bindZones(){
 }
 
 function bindEvents() {
+    for(const [id,op] of [['guardRefresh','refresh'],['guardSave','mode'],['guardStart','start'],['guardStop','stop']])$(id).onclick=()=>loadGuard(op);
+    $('guardList').onchange=guardRoute;
     $('parkForm').onsubmit=e=>{e.preventDefault();parkingPanel(true)};
     bindZones();
     $('copyDash').onclick=copyPoint;
@@ -5624,6 +5626,74 @@ async function loadRides(){
  }catch(e){if(seq===rideGen)$('rideNotice').textContent=friendlyError(e)}
 }
 
+let guardSeq=0,guardMapSeq=0,guardBusy=false,guardLoaded=false;
+function clearGuardMap(){
+ guardMapSeq++;
+ if(STATE.maps.guard){STATE.maps.guard.remove();STATE.maps.guard=null}
+ $('guardMap').hidden=true;$('guardDetails').replaceChildren();
+}
+function resetGuard(){
+ guardSeq++;guardBusy=false;guardLoaded=false;clearGuardMap();
+ $('guardList').replaceChildren();$('guardMode').value='off';
+ for(const id of ['guardTimer','guardNote','guardState'])setText(id,'');
+}
+async function guardRoute(){
+ clearGuardMap();
+ const id=$('guardList').value,seq=guardMapSeq;
+ if(!id)return;
+ try{
+  const d=await api(vehiclePath('guard')+'?id='+encodeURIComponent(id));
+  if(seq!==guardMapSeq)return;
+  const p=d.points,box=$('guardDetails'),a=d.trip,last=p.at(-1);
+  if(!last){box.textContent='Belum ada titik.';return}
+  box.textContent=p.length+' titik terakhir · '+last.meters+' m dari acuan · '+formatDateTime(last.ts)+' ';
+  const link=document.createElement('a');link.textContent='Buka posisi terakhir ↗';link.href='https://maps.google.com/?q='+last.lat+','+last.lon;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+  $('guardMap').hidden=false;
+  const map=initMap('guard','guardMap');if(!map)return;
+  const center=[a.lat,a.lon],coords=[center],parts=[[]];
+  L.circle(center,{radius:a.radius,color:'#10b981'}).bindTooltip('Acuan parkir').addTo(map);
+  let prev=0;
+  for(const pin of p){
+   if(prev&&pin.ts-prev>120)parts.push([]);
+   prev=pin.ts;coords.push([pin.lat,pin.lon]);parts.at(-1).push(coords.at(-1));
+  }
+  for(const part of parts)if(part.length>1)L.polyline(part,{color:'#f59e0b',weight:4}).addTo(map);
+  else L.circleMarker(part[0],{radius:4,color:'#f59e0b'}).addTo(map);
+  L.circleMarker(coords.at(-1),{color:'#ef4444',radius:7}).bindTooltip('Terakhir').addTo(map);
+  map.fitBounds(coords,{padding:[28,28],maxZoom:17});refreshMapSize('guard');
+ }catch(e){if(seq===guardMapSeq)setText('guardDetails',friendlyError(e))}
+}
+async function loadGuard(op=''){
+ if(!STATE.vehicleId||guardBusy)return;
+ const mode=$('guardMode').value;
+ if(op==='start'&&!confirm('Mulai pelacakan darurat 5 detik selama 10 menit? Penggunaan data dan daya dapat meningkat.'))return;
+ if(op==='mode'&&!confirm('Simpan mode dan tutup rute pemantauan yang sedang berlangsung? Quick parkir otomatis akan dipulihkan.'))return;
+ const seq=++guardSeq;
+ guardBusy=true;
+ const buttons=['guardSave','guardStart','guardStop','guardRefresh','guardMode'];
+ for(const id of buttons)$(id).disabled=true;
+ try{
+  if(op&&op!=='refresh'){
+   const res=await api(vehiclePath('guard'),{method:'POST',timeout:85000,body:op==='mode'?{mode}:{op}});
+   if(seq!==guardSeq)return;
+   setText('guardNote',res.message);
+  }
+  const d=await api(vehiclePath('guard'));
+  if(seq!==guardSeq)return;
+  if(!guardLoaded||op==='mode')$('guardMode').value=d.mode;
+  setText('guardState',({auto:'Quick otomatis',watch:'Pantau',off:'Pemantauan tambahan nonaktif'})[d.mode]+(d.mode!=='off'&&d.parking!=='auto'?' · menunggu mode parkir otomatis':''));
+  setText('guardTimer',d.label);
+  const el=$('guardList'),old=el.value;
+  el.replaceChildren();
+  for(const row of d.list)el.add(new Option(formatDateTime(row.started)+' · tingkat '+row.level+(row.ended?' · selesai':' · aktif'),row.id));
+  if(!d.list.length)el.add(new Option('Belum ada perpindahan terkonfirmasi',''));
+  if(d.list.some(x=>String(x.id)===old))el.value=old;
+  if(!guardLoaded||op||old!==el.value)guardRoute();
+  guardLoaded=true;
+ }catch(e){if(seq===guardSeq)setText('guardNote',friendlyError(e))}
+ finally{if(seq===guardSeq){guardBusy=false;for(const id of buttons)$(id).disabled=false}}
+}
+
 async function initialize() {
     if (STATE.initialized) {
         return;
@@ -5669,5 +5739,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.13.0
+   VERSION 1.14.0
    ===================================================== */
