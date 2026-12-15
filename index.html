@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.12.0">
+    <link rel="stylesheet" href="./style.css?v=1.13.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.12.0"></script>
+    <script defer src="./app.js?v=1.13.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.12.0
+                Version 1.13.0
 
             </div>
 
@@ -1157,11 +1157,22 @@
 
             </div>
 
-            <article class="card">
+            <article class="card" id="ridesBox">
+ <div class="card-header"><h3>Perjalanan otomatis</h3><button id="ridesRefresh" class="btn btn-secondary" type="button">Perbarui</button></div>
+ <div class="card-body">
+  <div class="rideFilters"><label>Bulan keberangkatan (WIB) <input id="rideMonth" type="month"></label>
+   <label>Tanggal <select id="rideDay"><option value="">Semua tanggal</option></select></label>
+  </div>
+  <p id="rideNotice" role="status"></p><div id="rideTotals"></div>
+  <div class="rideGrid"><div id="rideList"></div><div><div id="rideMap" aria-label="Peta perjalanan terpilih"></div><div id="rideInfo"></div></div></div>
+  <small>Setiap sesi kontak ON hingga OFF dihitung, termasuk saat kendaraan diam. Jarak dan waktu berhenti merupakan estimasi. Jeda GPS di atas 2 menit dipisahkan. Gunakan filter manual di bawah untuk pemutaran ulang.</small>
+ </div>
+</article>
+<article class="card">
 
                 <div class="card-header">
 
-                    <h3>Filter Perjalanan</h3>
+                    <h3>Riwayat manual dari flespi</h3>
 
                 </div>
 

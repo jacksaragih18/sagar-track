@@ -3867,3 +3867,19 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #parkForm select,#parkForm input{display:block;width:100%;font:inherit;padding:10px;border:1px solid #8594af70;background:#71819c12;color:inherit;border-radius:8px;margin-top:4px}
 #parkForm option{background:#18253a;color:white}
 #parkState{font-size:16px}.event-description{white-space:pre-line}
+
+#ridesBox{margin-bottom:20px}
+.rideFilters,#rideTotals,.rideGrid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rideFilters label{display:grid;gap:6px}
+#rideNotice,#rideInfo{margin:14px 0;font-size:13px;line-height:1.8}
+#rideInfo a{display:inline-block;margin-right:18px;color:#438ff7}
+#rideTotals{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}
+#rideTotals>div,#rideList button{padding:13px;border:1px solid #8294ab45;border-radius:12px;background:#568fff08;color:inherit}
+#rideTotals strong,#rideList span{display:block;margin-top:6px}
+.rideGrid{grid-template-columns:minmax(200px,1fr) minmax(0,2.5fr)}
+#rideList{max-height:460px;overflow:auto}
+#rideList button{width:100%;text-align:left;cursor:pointer;margin-bottom:7px;font:inherit;font-size:13px}
+#rideList button[aria-pressed=true]{border-color:#438ff7;background:#438ff721}
+#rideMap{height:310px;border-radius:12px;isolation:isolate}
+#rideMap[hidden]{display:none}
+@media(max-width:760px){.rideGrid,.rideFilters{grid-template-columns:1fr}#rideTotals{grid-template-columns:1fr 1fr;gap:7px}#rideList{max-height:175px}#rideMap{height:245px}}

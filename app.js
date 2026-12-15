@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.12.0
+   VERSION 1.13.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.12.0",
+    VERSION: "1.13.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -495,7 +495,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();resetParking();
+    zoneReset();resetParking();resetRides();
 
     stopAutoRefresh();
     stopPlayback();
@@ -1450,7 +1450,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();resetParking();
+    zoneReset();resetParking();resetRides();
 
     clearDistance();
     STATE.vehicleId = vehicle.id;
@@ -3681,7 +3681,7 @@ const alertNames = {
  flespi_login:"Pengingat login flespi",flespi_api:"Gangguan akses API flespi",
  sim_changed:"Kartu SIM berbeda",
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
- geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
+ trip_summary:"Ringkasan perjalanan",geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
  gps_offline:"GPS terputus",gps_online:"GPS terhubung",ignition_off:"Kontak mati",ignition_on:"Kontak menyala",
  internal_battery_critical:"Baterai internal kritis",internal_battery_low:"Baterai internal rendah",
  overspeed:"Melebihi batas kecepatan",package_expiry:"Paket akan berakhir",power_cut:"Daya terputus",
@@ -4801,6 +4801,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "history":
+                loadRides();
                 initializeHistoryDates();
 
                 initMap(
@@ -5542,6 +5543,87 @@ function bindSecurity() {
     setInterval(validate,300000);
 }
 
+let rideGen=0,ridePick=0,rideRows=[],rideLayer=null;
+const rideStamp=t=>new Date((t+25200)*1000).toISOString().slice(0,19).replace('T',' ');
+const rideDuration=n=>n==null?'—':Math.floor(n/3600)+'j '+Math.floor(n%3600/60)+'m '+n%60+'d';
+const rideKM=n=>n==null?'—':(n/1000).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2})+' km';
+function wipeRide(){
+ ridePick++;rideLayer?.remove();rideLayer=null;
+ if(STATE.maps.ride){STATE.maps.ride.remove();STATE.maps.ride=null}
+ $('rideInfo')?.replaceChildren();if($('rideMap'))$('rideMap').hidden=true;
+}
+function resetRides(){
+ rideGen++;rideRows=[];wipeRide();
+ for(const id of ['rideList','rideTotals','rideNotice','rideDay'])$(id)?.replaceChildren();
+ if($('rideMonth'))$('rideMonth').value='';
+}
+function rideNode(parent,tag,text){
+ const x=document.createElement(tag);x.textContent=text;parent.append(x);return x;
+}
+async function pickRide(row,btn){
+ wipeRide();const seq=ridePick,box=$('rideInfo');
+ for(const el of $('rideList').children)el.setAttribute('aria-pressed',String(el===btn));
+ box.textContent='Memuat titik GPS…';
+ try{
+   const d=await api(vehiclePath('rides')+'?id='+row.id);
+   if(seq!==ridePick)return;
+   const s=d.stats;box.replaceChildren();
+   rideNode(box,'strong',rideStamp(d.started)+' → '+(d.ended?rideStamp(d.ended):'Belum ada ACC OFF')+' WIB');
+   rideNode(box,'div',rideKM(s.meters)+' · '+rideDuration(s.duration)+' · Berhenti '+rideDuration(s.halt));
+   rideNode(box,'div','Rata-rata teramati '+(s.avg??'—')+' km/jam · Maksimum '+(s.peak??'—')+' km/jam');
+   rideNode(box,'div',s.count+' titik · Cakupan GPS '+rideDuration(s.observed)+' · '+s.gaps+' jeda');
+   if(!s.count){rideNode(box,'p','Belum ada posisi valid untuk sesi ini.');return}
+   for(const [label,p] of [['Awal',s.first],['Akhir',s.last]]){
+     const link=rideNode(box,'a',label+' · '+rideStamp(p.ts).slice(11)+' WIB ↗');
+     link.href='https://maps.google.com/?q='+p.lat+','+p.lng;link.target='_blank';link.rel='noopener noreferrer';
+   }
+   $('rideMap').hidden=false;const map=initMap('ride','rideMap');if(!map)return;
+   const segments=[[]],coords=[];
+   for(const p of d.points){if(p.gap)segments.push([]);const xy=[p.lat,p.lng];segments.at(-1).push(xy);coords.push(xy)}
+   rideLayer=L.layerGroup().addTo(map);
+   for(const seg of segments){
+      if(seg.length>1)L.polyline(seg,{color:'#2680ff',weight:5}).addTo(rideLayer);
+      else L.circleMarker(seg[0],{radius:3}).addTo(rideLayer);
+   }
+   for(const [xy,label,color] of [[coords[0],'Awal','#059669'],[coords.at(-1),'Terakhir','#e5484d']])
+     L.circleMarker(xy,{radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindTooltip(label).addTo(rideLayer);
+   map.fitBounds(coords,{padding:[26,26],maxZoom:17});refreshMapSize('ride');
+ }catch(e){if(seq===ridePick)box.textContent=friendlyError(e)}
+}
+function renderRides(){
+ wipeRide();
+ const day=$('rideDay').value,rows=rideRows.filter(x=>!day||rideStamp(x.started).startsWith(day));
+ const list=$('rideList'),tot=$('rideTotals');list.replaceChildren();tot.replaceChildren();
+ const done=rows.filter(x=>x.stats),known=done.filter(x=>x.stats.meters!=null);
+ const sum=(rs,k)=>rs.reduce((a,x)=>a+(x.stats[k]??0),0);
+ for(const [name,value] of [['Sesi selesai',done.length],['Jarak terukur',known.length?rideKM(sum(known,'meters')):'—'],['Durasi kontak ON',rideDuration(sum(done,'duration'))],['Berhenti teramati',known.length?rideDuration(sum(known,'halt')):'—']]){
+   const el=rideNode(tot,'div','');rideNode(el,'small',name);rideNode(el,'strong',value);
+ }
+ $('rideNotice').textContent=rows.length?'Rekap '+(day?'harian':'bulanan')+' · '+known.length+' sesi dengan jarak terukur. Pilih sesi untuk melihat rute.':'Belum ada sesi pada periode ini.';
+ for(const row of rows){
+   const btn=rideNode(list,'button','');btn.type='button';
+   rideNode(btn,'strong',rideStamp(row.started).slice(5,16)+' → '+(row.ended?rideStamp(row.ended).slice(11,16):'Belum ditutup'));
+   rideNode(btn,'span',row.stats?rideKM(row.stats.meters)+' · '+rideDuration(row.stats.duration):row.ended?'Menunggu rekap':'Menunggu ACC OFF');
+   btn.onclick=()=>pickRide(row,btn);
+ }
+ if(rows.length)pickRide(rows[0],list.firstElementChild);
+}
+async function loadRides(){
+ const seq=++rideGen,month=$('rideMonth'),day=$('rideDay'),old=day.value;
+ if(!month.value)month.value=rideStamp(Date.now()/1000).slice(0,7);
+ month.onchange=loadRides;day.onchange=renderRides;$('ridesRefresh').onclick=loadRides;
+ wipeRide();rideRows=[];$('rideList').replaceChildren();$('rideTotals').replaceChildren();day.replaceChildren(new Option('Semua tanggal',''));
+ $('rideNotice').textContent='Memuat perjalanan…';
+ try{
+  const d=await api(vehiclePath('rides')+'?month='+encodeURIComponent(month.value));
+  if(seq!==rideGen)return;
+  rideRows=d.list;
+  for(const date of new Set(rideRows.map(x=>rideStamp(x.started).slice(0,10))))day.add(new Option(date,date));
+  if([...day.options].some(x=>x.value===old))day.value=old;
+  renderRides();
+ }catch(e){if(seq===rideGen)$('rideNotice').textContent=friendlyError(e)}
+}
+
 async function initialize() {
     if (STATE.initialized) {
         return;
@@ -5587,5 +5669,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.12.0
+   VERSION 1.13.0
    ===================================================== */
