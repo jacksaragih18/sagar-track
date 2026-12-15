@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.11.0
+   VERSION 1.12.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.11.0",
+    VERSION: "1.12.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -3742,6 +3742,20 @@ function renderEditors(){
                 el.value=rows[i][el.name]??"";
             }
         }));
+        if(tab==="power"){
+            const preset=$("hematPreset");
+            preset.disabled=false;
+            preset.onclick=()=>{
+                if(button.disabled||revision!==settingsRevision)return;
+                const values={auto_enabled:true,power_saving_enabled:true,ignition_on_interval:10,ignition_off_interval:120,
+                    park_10min_interval:300,park_30min_interval:600,park_1hour_interval:1800,park_2hour_interval:1800,
+                    low_voltage_interval:3600,critical_battery_interval:3600,power_cut_interval:300,suspicious_motion_interval:120};
+                for(const el of controls)if(Object.hasOwn(values,el.name)){
+                    if(el.type==="checkbox")el.checked=values[el.name];else el.value=values[el.name];
+                }
+                output.textContent="Pratinjau Hemat • ON 10 detik • Parkir 2, 5, 10, lalu 30 menit. Belum disimpan. Periksa nilai di atas.";
+            };
+        }
         button.disabled=false;
         output.textContent="";
         panel.oninput=()=>{output.textContent="Perubahan belum disimpan.";};
@@ -5573,5 +5587,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.11.0
+   VERSION 1.12.0
    ===================================================== */
