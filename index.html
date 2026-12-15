@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.16.1">
+    <link rel="stylesheet" href="./style.css?v=1.17.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.16.1"></script>
+    <script defer src="./app.js?v=1.17.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.16.1
+                Version 1.17.0
 
             </div>
 
@@ -900,6 +900,7 @@
                             Memeriksa Cron…
 
                         </small>
+                        <div id="quickFix" class="quick-fix" hidden></div>
                         <section class="energy-box" aria-label="Hemat daya bertingkat">
                           <header><h3>Hemat daya bertingkat</h3><strong id="energyMode">Nonaktif</strong></header>
                           <div class="detail-row"><span>Kontak teramati</span><strong id="energySince">—</strong></div>
@@ -988,6 +989,7 @@
 
             </div>
 
+            <div id="liveQuick" class="quick-fix" hidden></div>
             <div class="live-grid">
 
                 <article class="card">
@@ -2151,7 +2153,7 @@
 
             <div data-settings-panel="tracking" hidden><article class="card"><div class="card-header"><h3>Mode Tracking</h3></div><div class="card-body">
 <div class="message info">Menyimpan preferensi menghentikan otomatisasi daya. Pilih mode di Dashboard untuk menerapkannya ke GPS.</div>
-<div class="settings-form-grid"><label>Mode tersimpan<select name="active_mode" disabled><option value="auto">Auto</option><option value="max">Max</option><option value="medium">Medium</option><option value="normal">Normal</option><option value="custom">Custom</option></select></label><label>Interval Quick (detik)<input name="quick_interval" type="number" min="1" disabled></label><label>Durasi Quick (detik)<input name="quick_duration" type="number" min="1" disabled></label><label>Interval Max (detik)<input name="max_interval" type="number" min="1" disabled></label><label>Interval Medium (detik)<input name="medium_interval" type="number" min="1" disabled></label><label>Interval Normal (detik)<input name="normal_interval" type="number" min="1" disabled></label><label>Custom • kontak ON (detik)<input name="custom_on_interval" type="number" min="1" disabled></label><label>Custom • kontak OFF (detik)<input name="custom_off_interval" type="number" min="1" disabled></label></div><button id="saveTrackingSettingsButton" class="btn btn-primary" disabled>Simpan Pengaturan</button> <output aria-live="polite"></output></div></article></div>
+<div class="settings-form-grid"><label>Mode tersimpan<select name="active_mode" disabled><option value="auto">Auto</option><option value="max">Max</option><option value="medium">Medium</option><option value="normal">Normal</option><option value="custom">Custom</option></select></label><label>Interval Quick (detik)<input name="quick_interval" readonly type="number" min="1" disabled></label><label>Durasi Quick lama (tidak dipakai Quick web)<input readonly name="quick_duration" type="number" min="1" disabled></label><label>Interval Max (detik)<input name="max_interval" type="number" min="1" disabled></label><label>Interval Medium (detik)<input name="medium_interval" type="number" min="1" disabled></label><label>Interval Normal (detik)<input name="normal_interval" type="number" min="1" disabled></label><label>Custom • kontak ON (detik)<input name="custom_on_interval" type="number" min="1" disabled></label><label>Custom • kontak OFF (detik)<input name="custom_off_interval" type="number" min="1" disabled></label></div><button id="saveTrackingSettingsButton" class="btn btn-primary" disabled>Simpan Pengaturan</button> <output aria-live="polite"></output></div></article></div>
 <div data-settings-panel="power" hidden>
 
                 <article class="card">

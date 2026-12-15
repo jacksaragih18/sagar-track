@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.16.1
+   VERSION 1.17.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.16.1",
+    VERSION: "1.17.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -597,6 +597,7 @@ async function api(
 
                 credentials: "omit",
                 cache: "no-store",
+                keepalive:options.keepalive===true,
 
                 signal: controller.signal
             }
@@ -1751,7 +1752,7 @@ function normalizeLocation(data) {
             )
         ),
 
-        gpsValid,
+        gpsValid,fixTimes:raw.fix_times,
 
         gpsStatus: booleanOrNull(
             firstDefined(
@@ -3584,7 +3585,7 @@ function paintEngine(){
         'Interval OFF awal '+p.ignition_off_interval+' dtk akan turun menjadi '+p.park_10min_interval+' dtk setelah 10 menit.':'');
     for(const key of ['preview','live','off']){
         const b=$('energy-'+key);
-        b.disabled=pending||(key==='live'&&!auto)||mode===key||(key!=='off'&&(!ready||quick));
+        b.disabled=pending||quick||(key==='live'&&!auto)||mode===key||(key!=='off'&&(!ready||quick));
         b.onclick=()=>switchEngine(key);
     }
 }
@@ -3621,7 +3622,23 @@ function paintTimer(){
     $('quickTrackingButton').textContent=quick?'Pulihkan sekarang':'Quick Tracking';
     $('quickTrackingButton').onclick=()=>executeTimer(quick?'restore':'quick');
     const left=Math.max(0,Math.ceil((r?.expires||0)-Date.now()/1000-timerOffset));
-    setText('quickTrackingStatus',quick?(left?'Quick • '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Menunggu pemulihan otomatis…')+(!timerClock?' • Cron belum aktif, pulihkan manual.':''):timerClock?'Pemulihan otomatis pada pemeriksaan Cron setelah waktu habis.':'Quick menunggu Cron Cloudflare.');
+    const status=!quick?(timerClock?'Quick web · 5 detik selama web aktif. Setelah 60 detik tanpa sinyal web, Cron memulihkan mode sebelumnya.':'Quick menunggu Cron Cloudflare.'):
+      !left?'Masa Quick habis · menunggu verifikasi pemulihan':
+      r.webQuick?'Quick web · ON/OFF 5 detik · sisa sinyal web '+left+' dtk':
+      'Quick berjangka · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    setText('quickTrackingStatus',status+(quick&&!timerClock?' · Cron tidak terdeteksi. Pulihkan manual.':''));
+    const loc=STATE.locations?.get(String(STATE.vehicleId));
+    const times=loc?.fixTimes||[];
+    const aligned=times.length===4&&times.every(t=>Number.isFinite(t)&&t>0)&&Math.max(...times)-Math.min(...times)<=5;
+    const age=aligned?Math.floor(Date.now()/1000+timerOffset-Math.min(...times)):null;
+    const fresh=aligned&&loc?.locationAvailable&&loc?.gpsValid&&loc?.online===true&&age>=-2&&age<=5;
+    const detail=quick?(fresh?'Posisi dan kecepatan terbaru':'Menunggu posisi dan kecepatan baru')+
+      (loc?.timestamp?' · Posisi '+formatDateTime(loc.timestamp)+' WIB':'')+(age!=null&&age>=0?' · Usia data '+age+' dtk':''):'';
+    setText('quickFix',detail);
+    setText('liveQuick',quick?status+' · '+detail:'');
+    for(const id of ['quickFix','liveQuick']){
+      $(id).hidden=!quick;$(id).dataset.fresh=String(!!fresh);
+    }
 }
 async function pollTimer(){
     if(!STATE.vehicleId||timerBusy||!STATE.vehicleSettings) return;
@@ -3646,15 +3663,15 @@ async function pollTimer(){
 async function executeTimer(op){
     if(timerBusy||!STATE.vehicleSettings)return;
     const {tracking_modes:t,power_settings:p}=STATE.vehicleSettings;
-    const x=op==='quick'?t.quick_interval:t[op+'_interval'];
+    const x=op==='quick'?5:t[op+'_interval'];
     const pair=op==='custom'?[t.custom_on_interval,t.custom_off_interval]:op==='auto'?[p?.ignition_on_interval,p?.ignition_off_interval]:[x,x];
-    if(op!=='sync'&&!confirm(op==='restore'?'Kembalikan interval GPS sebelum Quick?':
-        (powerEngine?.mode && powerEngine.mode!=='off' && op!=='quick'?'Otomasi daya akan dimatikan. ':'')+'Terapkan '+modeNames[op]+' ke GPS TRACK-NMAX?\n'+pairLabel(...pair)+(op==='quick'?' selama '+t.quick_duration+' detik. Pemulihan mengikuti Cron.':'')))return;
+    if(op!=='sync'&&!confirm(op==='restore'?'Pulihkan mode sebelumnya? AUTO menyesuaikan kondisi terbaru.':
+        (powerEngine?.mode && powerEngine.mode!=='off' && op!=='quick'?'Otomasi daya akan dimatikan. ':'')+'Terapkan '+modeNames[op]+' ke GPS TRACK-NMAX?\n'+pairLabel(...pair)+(op==='quick'?' hingga dipulihkan atau 60 detik tanpa sinyal web. Cron memulihkan pada pemeriksaan berikutnya. Konsumsi aki dan data dapat meningkat.':'')))return;
     const sel=STATE.selectionGeneration,session=STATE.sessionGeneration;
     const same=()=>sel===STATE.selectionGeneration&&session===STATE.sessionGeneration;
     timerBusy=true;timerSeq++;paintTimer();setText('timerNote','Menghubungi EC33…');
     try{
-        const result=await api(vehiclePath('timer'),{method:'POST',body:{op,expected:[...pair,op==='quick'?t.quick_duration:0]},timeout:75000});
+        const result=await api(vehiclePath('timer'),{method:'POST',body:{op:op==='quick'?'quickHold':op,expected:[...pair,0]},timeout:75000});
         if(!same())return;
         if(result.match&&modeNames[op]&&op!=='quick'){
             t.active_mode=op;
@@ -3666,14 +3683,39 @@ async function executeTimer(op){
             setText('timerNote',e.message);
             if(e.status===401)handleError(e);
         }
-    }finally{timerBusy=false;paintTimer();await pollTimer()}
+    }finally{timerBusy=false;paintTimer();await pollTimer();if(same()&&op==='quick'&&typeof refreshLocations==='function')refreshLocations().catch(handleError)}
 }
-let timerCounter=0;
+let timerCounter=0,webPulsing=false,lastPulse=0,quickRefresh=0;
+async function webPulse(closing=false){
+    const r=timerState;
+    if(!r?.webQuick||timerBusy||webPulsing||!getSession()||!STATE.vehicleId)return;
+    if(r.expires<=Date.now()/1000+timerOffset)return;
+    const expected=r.expires;
+    webPulsing=true;lastPulse=Date.now();
+    try{
+        const result=await api(vehiclePath('timer'),{method:'POST',body:{op:'webPulse',expected},timeout:8000,keepalive:closing});
+        if(timerState===r&&r.expires===expected){
+            r.expires=result.expires;timerOffset=result.server_time-Date.now()/1000;paintTimer();
+        }
+    }catch{if(!closing&&timerState===r)await pollTimer()}
+    finally{webPulsing=false}
+}
+if(typeof window!=='undefined')window.addEventListener('pagehide',()=>webPulse(true));
 setInterval(()=>{
-    if(STATE.currentPage!=='dashboard'||!STATE.vehicleSettings||document.hidden)return;
-    if(timerState?.expires)paintTimer();
-    if(++timerCounter>=(timerState?.expires||timerState?.phase==='pending'?5:powerEngine?.mode && powerEngine.mode!=='off'?20:60)){
-        timerCounter=0;pollTimer();
+    if(!STATE.vehicleSettings||!getSession())return;
+    const quick=!!timerState?.expires;
+    if(timerState?.webQuick&&Date.now()-lastPulse>=15000)webPulse();
+    if(document.hidden)return;
+    const visible=['dashboard','live','security'].includes(STATE.currentPage);
+    if(quick&&visible){
+        paintTimer();
+        if(Date.now()-quickRefresh>=5000){
+          quickRefresh=Date.now();refreshLocations().catch(handleError);
+        }
+    }
+    if(!visible&&!quick)return;
+    if(++timerCounter>=(quick||timerState?.phase==='pending'?10:powerEngine?.mode&&powerEngine.mode!=='off'?20:60)){
+        timerCounter=0;if(!webPulsing)pollTimer();
     }
 },1000);
 
@@ -3739,7 +3781,7 @@ function renderEditors(){
             if(el.type==="checkbox") el.checked=Number(rows[i][el.name])===1;
             else {
                 el.required=true;
-                el.value=rows[i][el.name]??"";
+                el.value=el.name==="quick_interval"?5:rows[i][el.name]??"";
             }
         }));
         if(tab==="power"){
@@ -4858,7 +4900,7 @@ function startAutoRefresh() {
                     ["dashboard", "live", "security"]
                         .includes(STATE.currentPage)
                 ) {
-                    await refreshLocations();
+                    if(!timerState?.expires)await refreshLocations();
                 }
 
                 if (
@@ -5807,5 +5849,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.16.1
+   VERSION 1.17.0
    ===================================================== */

@@ -3909,3 +3909,7 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #vrHelp,#vrPending{line-height:1.6}
 #vrForm input{padding:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px}
 #vrForm[data-stage=warning] h3,#vrForm[data-stage=finish] h3{color:#db8532}
+
+.quick-fix{padding:12px 14px;margin:12px 0;border:1px solid #cc942a77;border-radius:10px;background:#d9a12216;line-height:1.55;font-size:13px}
+.quick-fix[data-fresh=true]{background:#12b98115;border-color:#12b98180}
+.quick-fix[hidden]{display:none}
