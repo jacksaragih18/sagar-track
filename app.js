@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.15.1
+   VERSION 1.15.2
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.15.1",
+    VERSION: "1.15.2",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -5777,5 +5777,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.15.1
+   VERSION 1.15.2
    ===================================================== */
