@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.14.0">
+    <link rel="stylesheet" href="./style.css?v=1.15.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.14.0"></script>
+    <script defer src="./app.js?v=1.15.0"></script>
 </head>
 
 <body>
@@ -296,7 +296,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.14.0
+                Version 1.15.0
 
             </div>
 
@@ -1387,7 +1387,7 @@
 
                     <div class="card-header">
 
-                        <h3>Kontrol Relay Manual</h3>
+                        <h3>Simulasi relay</h3>
 
                     </div>
 
@@ -1399,36 +1399,23 @@
 
                             <h2 id="securityRelayStatus">-</h2>
 
-                            <small>Mode kontrol manual</small>
+                            <small>Laporan terakhir EC33 · terpisah dari simulasi</small>
 
                         </div>
 
-                        <div class="button-group">
-
-                            <button id="relayLockButton"
-                                    class="btn btn-danger"
-                                    disabled>
-
-                                Kunci Starter
-
-                            </button>
-
-                            <button id="relayUnlockButton"
-                                    class="btn btn-success"
-                                    disabled>
-
-                                Buka Starter
-
-                            </button>
-
-                        </div>
-
-                        <div class="message warning">
-
-                            Kontrol relay belum diaktifkan.
-                            Pengujian keamanan perangkat diperlukan.
-
-                        </div>
+                        <div class="vrBox">
+ <strong id="vrLabel">Memuat simulasi…</strong>
+ <p>Hanya uji perangkat lunak. Tidak ada perintah relay ke EC33.</p>
+ <div class="button-group"><button id="vrMode" class="btn btn-primary" disabled>Aktifkan simulasi</button>
+ <button id="vrRefresh" class="btn btn-secondary">Perbarui</button></div>
+ <div class="button-group"><button id="relayLockButton" class="btn btn-secondary" disabled>Kunci virtual</button>
+ <button id="relayUnlockButton" class="btn btn-secondary" disabled>Buka virtual</button></div>
+ <small>Perlu GPS online, ACC OFF dan kecepatan 0 km/jam dengan posisi valid dalam 120 detik terakhir.</small>
+ <p id="vrPending"></p>
+ <div class="button-group"><button id="vrApprove" class="btn btn-primary" hidden>Tinjau permintaan</button>
+ <button id="vrCancel" class="btn btn-secondary" hidden>Tolak</button></div>
+ <p role="status" id="vrNotice"></p>
+ </div>
 
                     </div>
 
@@ -1588,11 +1575,11 @@
 
                     <div class="card-header">
 
-                        <h3>Riwayat Kontrol Relay</h3>
+                        <h3>Riwayat simulasi relay</h3>
 
                     </div>
 
-                    <div id="relayLogList"
+                    <div id="vrLogs"
                          class="card-body event-list">
 
                         Memuat data...
@@ -2515,7 +2502,13 @@
     <button class="btn btn-danger" id="logoutEverywhere">Keluar dari semua perangkat</button>
   </div>
 </article>
-<dialog id="securityDialog" aria-labelledby="securityTitle">
+<dialog id="vrDialog" aria-labelledby="vrTitle">
+ <form id="vrForm"><h3 id="vrTitle"></h3>
+ <p>Hanya status simulasi yang berubah. Starter fisik tidak terpengaruh.</p>
+ <label>PIN relay<input type="password" id="vrPin" inputmode="numeric" required pattern="[0-9]{6,12}" maxlength="12" autocomplete="off"></label>
+ <div class="button-group"><button type="button" id="vrBack" class="btn btn-secondary">Batal</button>
+ <button class="btn btn-primary" type="submit">Konfirmasi simulasi</button></div></form></dialog>
+ <dialog id="securityDialog" aria-labelledby="securityTitle">
   <form id="securityForm">
     <h3 id="securityTitle"></h3>
     <p id="securityHint"></p>

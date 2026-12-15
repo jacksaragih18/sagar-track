@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.14.0
+   VERSION 1.15.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.14.0",
+    VERSION: "1.15.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -495,7 +495,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();resetGuard();
+    zoneReset();resetParking();resetRides();resetGuard();vrReset();
 
     stopAutoRefresh();
     stopPlayback();
@@ -531,7 +531,7 @@ function resetPrivateState() {
         "vehicleSelector",
         "notificationList",
         "securityEventList",
-        "relayLogList",
+        "vrLogs",
         "packageList",
         "vehicleManagementList"
     ].forEach(id => {
@@ -1450,7 +1450,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();resetGuard();
+    zoneReset();resetParking();resetRides();resetGuard();vrReset();
 
     clearDistance();
     STATE.vehicleId = vehicle.id;
@@ -3681,7 +3681,7 @@ const alertNames = {
  flespi_login:"Pengingat login flespi",flespi_api:"Gangguan akses API flespi",
  sim_changed:"Kartu SIM berbeda",
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
- parking_escalation:'Perpindahan berlanjut',trip_summary:"Ringkasan perjalanan",geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
+ relay_simulation:'Simulasi relay',parking_escalation:'Perpindahan berlanjut',trip_summary:"Ringkasan perjalanan",geofence_enter:"Masuk area",geofence_exit:"Keluar area", gps_command_failed:"Perintah GPS gagal",
  gps_offline:"GPS terputus",gps_online:"GPS terhubung",ignition_off:"Kontak mati",ignition_on:"Kontak menyala",
  internal_battery_critical:"Baterai internal kritis",internal_battery_low:"Baterai internal rendah",
  overspeed:"Melebihi batas kecepatan",package_expiry:"Paket akan berakhir",power_cut:"Daya terputus",
@@ -3878,8 +3878,7 @@ function renderSecurity() {
         `${formatNumber(location?.batteryLevel)}%`
     );
 
-    setDisabled("relayLockButton", true);
-    setDisabled("relayUnlockButton", true);
+
 
     renderEvents(
         "securityEventList",
@@ -3887,11 +3886,6 @@ function renderSecurity() {
         "Belum ada kejadian keamanan"
     );
 
-    renderEvents(
-        "relayLogList",
-        STATE.relayLogs,
-        "Belum ada riwayat kontrol relay"
-    );
 }
 
 function renderEvents(
@@ -4814,7 +4808,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await Promise.all([loadSecurity(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
+                await Promise.all([loadSecurity(),vrLoad(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
 
                 break;
 
@@ -4870,7 +4864,7 @@ function startAutoRefresh() {
                 if (
                     STATE.currentPage === "security"
                 ) {
-                    await Promise.all([parkingPanel(),loadSecurity(),loadGuard()]);
+                    await Promise.all([parkingPanel(),loadSecurity(),vrLoad(),loadGuard()]);
                     if($("zoneForm").hidden)await zoneLoad();
                 }
 
@@ -5149,6 +5143,7 @@ function bindZones(){
 }
 
 function bindEvents() {
+    vrBind();
     for(const [id,op] of [['guardRefresh','refresh'],['guardSave','mode'],['guardStart','start'],['guardStop','stop']])$(id).onclick=()=>loadGuard(op);
     $('guardList').onchange=guardRoute;
     $('parkForm').onsubmit=e=>{e.preventDefault();parkingPanel(true)};
@@ -5694,6 +5689,72 @@ async function loadGuard(op=''){
  finally{if(seq===guardSeq){guardBusy=false;for(const id of buttons)$(id).disabled=false}}
 }
 
+let vrSeq=0,vrBusy=false,vrState=null,vrIntent=null;
+const vrNames={enable:'Aktifkan simulasi',disable:'Nonaktifkan simulasi',lock:'Kunci virtual',unlock:'Buka virtual',cancel:'Batalkan permintaan'};
+function vrReset(){
+ vrSeq++;vrBusy=false;vrState=null;vrIntent=null;
+ $('vrDialog').close();$('vrForm').reset();$('vrLogs').replaceChildren();
+ for(const k of ['vrLabel','vrNotice','vrPending'])setText(k,'');
+ vrButtons();
+}
+function vrButtons(){
+ const s=vrState,disabled=vrBusy||!s?.ready;
+ $('vrMode').disabled=disabled;
+ $('vrMode').textContent=s?.enabled?vrNames.disable:vrNames.enable;
+ $('vrApprove').hidden=$('vrCancel').hidden=!s?.pending;
+ $('vrApprove').disabled=$('vrCancel').disabled=disabled;
+ $('relayLockButton').disabled=disabled||!s?.enabled||s.locked||!!s.pending;
+ $('relayUnlockButton').disabled=disabled||!s?.enabled||!s.locked||!!s.pending;
+}
+async function vrLoad(intent=null){
+ if(!STATE.vehicleId||vrBusy)return;
+ const seq=++vrSeq;
+ vrBusy=true;vrButtons();
+ try{
+   if(intent){
+     const msg=await api(vehiclePath('relay-sim'),{method:'POST',body:intent,timeout:30000}).catch(e=>({message:e.message}));
+     intent.pin='';
+     if(seq!==vrSeq)return;
+     setText('vrNotice',msg.message);
+   }
+   const d=await api(vehiclePath('relay-sim'));
+   if(seq!==vrSeq)return;
+   vrState=d;
+   setText('vrLabel',!d.ready?'Buat PIN Relay di Pengaturan':!d.enabled?'Simulasi nonaktif':d.locked?'Simulasi · Terkunci virtual':'Simulasi · Terbuka virtual');
+   setText('vrPending',d.pending?'Telegram meminta '+vrNames[d.pending]+' · hingga '+formatDateTime(d.deadline):'');
+   const box=$('vrLogs');box.replaceChildren();
+   if(!d.logs.length)box.textContent='Belum ada percobaan simulasi.';
+   for(const item of d.logs){
+     const el=document.createElement('div');
+     el.textContent=formatDateTime(item.ts)+' · '+item.origin+' · '+vrNames[item.action]+' · '+item.result;
+     box.append(el);
+   }
+ }catch(e){
+   if(seq===vrSeq){vrState=null;setText('vrLabel','Perbarui status simulasi');setText('vrNotice',e.message)}
+ }finally{if(seq===vrSeq){vrBusy=false;vrButtons()}}
+}
+function vrBind(){
+ const dlg=$('vrDialog'),form=$('vrForm');
+ for(const [id,act] of [['vrMode','mode'],['relayLockButton','lock'],['relayUnlockButton','unlock'],['vrApprove','approve'],['vrCancel','cancel']]){
+   $(id).onclick=()=>{
+     if(!vrState||vrBusy)return;
+     const op=act==='mode'?vrState.enabled?'disable':'enable':act==='approve'?vrState.pending:act;
+     if(!op)return;
+     vrIntent={op,rev:vrState.rev,telegram:act==='approve',confirm:true};
+     setText('vrTitle',vrNames[op]+(vrIntent.telegram?' · Telegram':''));
+     form.reset();dlg.showModal();$('vrPin').focus();
+   };
+ }
+ $('vrBack').onclick=()=>dlg.close();
+ dlg.onclose=()=>{form.reset();vrIntent=null};
+ form.onsubmit=e=>{
+   e.preventDefault();if(!vrIntent||vrBusy)return;
+   const payload={...vrIntent,pin:$('vrPin').value};form.reset();dlg.close();vrIntent=null;
+   setText('vrNotice','Memverifikasi…');vrLoad(payload);
+ };
+ $('vrRefresh').onclick=()=>{setText('vrNotice','');vrLoad()};
+}
+
 async function initialize() {
     if (STATE.initialized) {
         return;
@@ -5739,5 +5800,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.14.0
+   VERSION 1.15.0
    ===================================================== */
