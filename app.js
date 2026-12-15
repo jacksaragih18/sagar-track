@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.15.0
+   VERSION 1.15.1
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.15.0",
+    VERSION: "1.15.1",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -4985,7 +4985,6 @@ function disablePendingControls() {
         "adjustQuotaButton",
 
         "connectTelegramButton",
-        "changeRelayPinButton"
     ].forEach(
         id => setDisabled(id, true)
     );
@@ -5413,15 +5412,11 @@ async function listSessions() {
     const ref=++sessionLoad;
     $("sessionList").replaceChildren();
     setText("sessionStatus","Memuat perangkat…");
-    setDisabled("changeRelayPinButton",true);
     try {
         const data = await api("/api/auth/sessions");
         if (ref!==sessionLoad) return;
         const rows=data.sessions.slice().sort((a,b)=>Number(b.current)-Number(a.current));
         setText("sessionStatus",rows.length+" sesi aktif · Waktu dalam WIB");
-        setText("changeRelayPinButton",data.pin_configured?"Ubah PIN Relay":"Buat PIN Relay");
-        $("changeRelayPinButton").dataset.configured=String(data.pin_configured);
-        setDisabled("changeRelayPinButton",false);
         for (const r of rows) {
             const row=document.createElement("div"), info=document.createElement("div");
             row.className="device-row";
@@ -5452,66 +5447,48 @@ async function listSessions() {
         handleError(e);
     }
 }
-function openCredentials(pin) {
-    const old=pin && $("changeRelayPinButton").dataset.configured==="true";
+function openCredentials() {
     const form=$("securityForm");
     form.reset();
-    form.dataset.mode=pin?"change-pin":"change-password";
+    form.dataset.mode="change-password";
     setHidden("secError",true);
-    setText("securityTitle",pin?(old?"Ubah PIN relay":"Buat PIN relay"):"Ubah password");
-    setText("securityHint",pin?"Gunakan 6–12 angka. Menyimpan PIN tidak mengirim perintah ke GPS.":
-        "Gunakan 12–128 karakter. Setelah disimpan, semua perangkat akan keluar.");
-    setHidden("oldPinLabel",!old);
-    $("secOldPin").required=old;
-    $("secOldPin").disabled=!old;
-    setText("secNewLabel",pin?"PIN baru":"Password baru");
-    setText("secRepeatLabel",pin?"Ulangi PIN baru":"Ulangi password baru");
+    setText("securityTitle","Ubah password");
+    setText("securityHint","Gunakan 12–128 karakter. Setelah disimpan, semua perangkat akan keluar.");
+    setText("secNewLabel","Password baru");
+    setText("secRepeatLabel","Ulangi password baru");
     for(const el of [$("secNew"),$("secRepeat")]) {
-        el.minLength=pin?6:12; el.maxLength=pin?12:128;
-        el.inputMode=pin?"numeric":"text";
-        el.autocomplete=pin?"off":"new-password";
+        el.minLength=12; el.maxLength=128;
+        el.inputMode="text";
+        el.autocomplete="new-password";
     }
     $("securityDialog").showModal();
 }
 async function submitCredentials(event) {
     event.preventDefault();
     const mode=$("securityForm").dataset.mode;
-    const pin=mode==="change-pin", next=$("secNew").value;
+    const next=$("secNew").value;
     const error=message=>{setText("secError",message);setHidden("secError",false);};
     if(next!==$("secRepeat").value) return error("Kedua isian baru belum sama.");
-    if(pin && !/^[0-9]{6,12}$/.test(next)) return error("PIN harus terdiri dari 6–12 angka.");
     const body={current_password:$("secPassword").value};
-    if(pin) {
-        body.new_pin=next;
-        if(!$("secOldPin").disabled) {
-            body.current_pin=$("secOldPin").value;
-            if(!/^[0-9]{6,12}$/.test(body.current_pin)) return error("Cek format PIN saat ini.");
-            if(next===body.current_pin) return error("Pilih PIN yang berbeda.");
-        }
-    } else {
         if(next===body.current_password) return error("Pilih password yang berbeda.");
         body.new_password=next;
-    }
     const gen=STATE.sessionGeneration;
     setDisabled("secSave",true); setDisabled("secCancel",true);
     try {
         await authPost(mode,body);
         if(gen!==STATE.sessionGeneration) return;
         $("securityDialog").close();
-        if(!pin) return endLogin("Password berhasil diubah. Silakan masuk kembali.");
-        toast("PIN tersimpan","Pengaturan PIN relay berhasil diperbarui.","success");
-        await listSessions();
+        return endLogin("Password berhasil diubah. Silakan masuk kembali.");
     } catch(e) {
         if(e.status===401) return handleError(e);
         error(e.status===429?"Terlalu banyak percobaan. Coba lagi setelah 15 menit.":
-            e.status===403?"Password atau PIN saat ini tidak sesuai.":
+            e.status===403?"Password saat ini tidak sesuai.":
             e.status===409?"Status akun berubah. Muat ulang halaman.":friendlyError(e));
     } finally {setDisabled("secSave",false);setDisabled("secCancel",false);}
 }
 function bindSecurity() {
     $("sessionReload").onclick=listSessions;
-    $("changePasswordButton").onclick=()=>openCredentials(false);
-    $("changeRelayPinButton").onclick=()=>openCredentials(true);
+    $("changePasswordButton").onclick=()=>openCredentials();
     $("secCancel").onclick=()=>$("securityDialog").close();
     $("securityDialog").oncancel=e=>{if($("secSave").disabled)e.preventDefault();};
     $("securityDialog").onclose=()=>$("securityForm").reset();
@@ -5713,14 +5690,14 @@ async function vrLoad(intent=null){
  try{
    if(intent){
      const msg=await api(vehiclePath('relay-sim'),{method:'POST',body:intent,timeout:30000}).catch(e=>({message:e.message}));
-     intent.pin='';
+     intent.password='';
      if(seq!==vrSeq)return;
      setText('vrNotice',msg.message);
    }
    const d=await api(vehiclePath('relay-sim'));
    if(seq!==vrSeq)return;
    vrState=d;
-   setText('vrLabel',!d.ready?'Buat PIN Relay di Pengaturan':!d.enabled?'Simulasi nonaktif':d.locked?'Simulasi · Terkunci virtual':'Simulasi · Terbuka virtual');
+   setText('vrLabel',!d.ready?'Verifikasi akun tidak tersedia':!d.enabled?'Simulasi nonaktif':d.locked?'Simulasi · Terkunci virtual':'Simulasi · Terbuka virtual');
    setText('vrPending',d.pending?'Telegram meminta '+vrNames[d.pending]+' · hingga '+formatDateTime(d.deadline):'');
    const box=$('vrLogs');box.replaceChildren();
    if(!d.logs.length)box.textContent='Belum ada percobaan simulasi.';
@@ -5742,14 +5719,14 @@ function vrBind(){
      if(!op)return;
      vrIntent={op,rev:vrState.rev,telegram:act==='approve',confirm:true};
      setText('vrTitle',vrNames[op]+(vrIntent.telegram?' · Telegram':''));
-     form.reset();dlg.showModal();$('vrPin').focus();
+     form.reset();dlg.showModal();$('vrPassword').focus();
    };
  }
  $('vrBack').onclick=()=>dlg.close();
  dlg.onclose=()=>{form.reset();vrIntent=null};
  form.onsubmit=e=>{
    e.preventDefault();if(!vrIntent||vrBusy)return;
-   const payload={...vrIntent,pin:$('vrPin').value};form.reset();dlg.close();vrIntent=null;
+   const payload={...vrIntent,password:$('vrPassword').value};form.reset();dlg.close();vrIntent=null;
    setText('vrNotice','Memverifikasi…');vrLoad(payload);
  };
  $('vrRefresh').onclick=()=>{setText('vrNotice','');vrLoad()};
@@ -5800,5 +5777,5 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.15.0
+   VERSION 1.15.1
    ===================================================== */
