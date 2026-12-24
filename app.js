@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.19.0
+   VERSION 1.20.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.19.0",
+    VERSION: "1.20.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -487,6 +487,8 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
+    $('physicalHistory').dataset.id='';$('physicalHistory').replaceChildren();
+    for(const k of ['physicalReport','physicalGPS','physicalQuick'])setText(k,'');
     $('vehicleDialog').close();$('vehicleForm').reset();setText('readNote','');
     STATE.unreadTotal=null; STATE.readBusy=false;
     clearDistance();
@@ -1458,6 +1460,7 @@ async function selectVehicle(id) {
 
     clearDistance();
     if(STATE.currentPage==='advanced')acClose();
+    $('physicalHistory').dataset.id='';
     STATE.vehicleId = vehicle.id;
     STATE.vehicleScope = String(vehicle.id);
 
@@ -3903,19 +3906,6 @@ async function loadSecurity() {
 function renderSecurity() {
     const location = currentReadings(STATE.locations.get(String(STATE.vehicleId)));
 
-    const blocked =
-        location?.engineBlocked;
-
-    setText(
-        "securityRelayStatus",
-
-        blocked === true
-            ? "Terkunci — status terakhir"
-            : blocked === false
-                ? "Terbuka — status terakhir"
-                : "Belum diketahui"
-    );
-
     setText(
         "securityExternalVoltage",
         `${formatNumber(location?.externalVoltage, 1)} V`
@@ -4864,7 +4854,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await Promise.all([loadSecurity(),vrLoad(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
+                await Promise.all([refreshPhysical(),loadSecurity(),vrLoad(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
 
                 break;
 
@@ -4921,7 +4911,7 @@ function startAutoRefresh() {
                 if (
                     STATE.currentPage === "security"
                 ) {
-                    await Promise.all([parkingPanel(),loadSecurity(),vrLoad(),loadGuard()]);
+                    await Promise.all([refreshPhysical(),parkingPanel(),loadSecurity(),vrLoad(),loadGuard()]);
                     if($("zoneForm").hidden)await zoneLoad();
                 }
 
@@ -5201,6 +5191,7 @@ function bindZones(){
 }
 
 function bindEvents() {
+    $('physicalRefresh').onclick=refreshPhysical;
     bindProfileAndRead();
     vrBind();
     for(const [id,op] of [['guardRefresh','refresh'],['guardSave','mode'],['guardStart','start'],['guardStop','stop']])$(id).onclick=()=>loadGuard(op);
@@ -5865,7 +5856,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.19.0
+   VERSION 1.20.0
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -5896,7 +5887,7 @@ function acInit(){
    if(rev!==AC.rev){api(path+'close',{method:'POST',body:{key:d.key}}).catch(()=>{});return}
    AC.path=path;AC.key=d.key;AC.timer=setTimeout(()=>acClose('Akses berakhir. Masuk kembali.'),300000);
    $('acGate').hidden=true;$('acPanel').hidden=$('acLock').hidden=false;
-   acBuild(d.commands);acHistory();
+   acBuild(d.commands);acHistory();configureRelayQuick(d);
   }catch(err){if(rev===AC.rev)acClose(err.message)}
   finally{if(rev===AC.rev)$('acEnter').disabled=false}
  };
@@ -6414,5 +6405,49 @@ function bindProfileAndRead(){
    toast('Kendaraan','Data kendaraan tersimpan.','success');
   }catch(err){if(session===STATE.sessionGeneration)setText('vehError',err.message)}
   finally{$('vehSave').disabled=$('vehCancel').disabled=false}
+ };
+}
+
+let relayViewSeq=0;
+async function refreshPhysical(){
+ if(!STATE.vehicleId)return;
+ const rev=++relayViewSeq,id=STATE.vehicleId,session=STATE.sessionGeneration;
+ const valid=()=>rev===relayViewSeq&&session===STATE.sessionGeneration&&id===STATE.vehicleId;
+ const list=$('physicalHistory');
+ if(list.dataset.id!==String(id)){
+  list.dataset.id=String(id);list.replaceChildren();
+  setText('physicalReport','Memeriksa laporan…');setText('physicalGPS','');setText('physicalQuick','');
+ }
+ try{
+  const d=await api(vehiclePath('relay-view'),{timeout:18000});
+  if(!valid())return;
+  setText('physicalReport',d.locked==null?'Belum ada data relay':(d.locked?'Terkunci':'Terbuka')+' · '+(d.current?'laporan terbaru':'data lama atau waktu tidak valid')+' · '+formatDateTime(d.stamp));
+  setText('physicalGPS','ACC '+(d.acc==null?'belum terkonfirmasi':d.acc?'ON':'OFF')+' · '+(d.fix?'Posisi valid · '+d.speed+' km/jam':'Posisi atau kecepatan belum valid dalam 120 detik')+' · '+formatDateTime(d.fixTime));
+  setText('physicalQuick','Quick saat kontak ON dan relay terkunci · '+(d.enabled?'Aktif':'Nonaktif'));
+  list.replaceChildren();
+  if(!d.rows.length)list.textContent='Menunggu sampel relay dari webhook atau Cron.';
+  for(const row of d.rows){
+   const p=document.createElement('p');
+   p.textContent=formatDateTime(row.stamp)+' · '+(row.incident?'Kontak ON saat terkunci':row.locked?'Terkunci':'Terbuka')+(row.note?' · '+row.note:'');
+   list.append(p);
+  }
+ }catch(e){if(valid()){setText('physicalReport','Pembaruan gagal. '+e.message);setText('physicalGPS','');setText('physicalQuick','')}}
+}
+function configureRelayQuick(d){
+ const btn=$('physicalToggle');btn.hidden=typeof d.relayQuick!=='boolean';
+ if(btn.hidden)return;
+ const rev=AC.rev;
+ const paint=()=>{btn.textContent=d.relayQuick?'Matikan Quick saat terkunci':'Aktifkan Quick saat terkunci';btn.disabled=false};
+ paint();
+ btn.onclick=async()=>{
+  if(!AC.key||rev!==AC.rev||btn.disabled)return;
+  if(!confirm(d.relayQuick?'Matikan pemicu berikutnya? Quick aktif tetap berjalan hingga selesai.':'Minta TIMER 5/5 selama 10 menit bila kontak berubah ke ON saat relay dilaporkan terkunci? Konsumsi data dan aki dapat meningkat.'))return;
+  btn.disabled=true;
+  try{
+   const result=await api(AC.path+'relay',{method:'POST',body:{key:AC.key,enabled:!d.relayQuick}});
+   if(rev!==AC.rev)return;
+   d.relayQuick=result.enabled;toast('Quick Tracking',d.relayQuick?'Pemicu diaktifkan.':'Pemicu dinonaktifkan.','success');
+  }catch(e){if(rev===AC.rev){if(e.status===403)acClose(e.message);else handleError(e)}}
+  finally{if(rev===AC.rev)paint()}
  };
 }

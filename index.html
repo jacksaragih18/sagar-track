@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.19.0">
+    <link rel="stylesheet" href="./style.css?v=1.20.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.19.0"></script>
+    <script defer src="./app.js?v=1.20.0"></script>
 </head>
 
 <body>
@@ -297,7 +297,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.19.0
+                Version 1.20.0
 
             </div>
 
@@ -1384,7 +1384,16 @@
 
             </div>
 
-            <div class="grid-2">
+            <article class="card physicalBox">
+<div class="card-header"><h3>Relay fisik · EC33</h3><button class="btn btn-secondary" id="physicalRefresh">Perbarui</button></div>
+<div class="card-body">
+<h3 id="physicalReport" role="status">Memeriksa laporan…</h3>
+<p id="physicalGPS"></p><p id="physicalQuick"></p>
+<p class="text-muted">Status dari EC33 tidak memastikan kondisi rangkaian starter. Panel ini hanya untuk pemantauan.</p>
+<button class="btn btn-secondary" data-nav="advanced">Atur Quick di Advanced Control</button>
+<details><summary>Riwayat relay · 20 catatan terakhir</summary><div id="physicalHistory"></div></details>
+</div></article>
+<div class="grid-2">
 
                 <article class="card">
 
@@ -1395,16 +1404,6 @@
                     </div>
 
                     <div class="card-body">
-
-                        <div class="relay-display">
-
-                            <div class="relay-icon">◇</div>
-
-                            <h2 id="securityRelayStatus">-</h2>
-
-                            <small>Laporan terakhir EC33 · terpisah dari simulasi</small>
-
-                        </div>
 
                         <div class="vrBox">
  <strong id="vrLabel">Memuat simulasi…</strong>
@@ -1808,7 +1807,8 @@
 </article>
 <article class="card acBox"><h3>Perintah cepat · diizinkan</h3><p>Pilih untuk mengisi terminal, lalu tekan Kirim. Semua kode di sini hanya membaca data.</p><div id="acCodes"></div></article>
 </div>
-<article class="card acBox"><h3>Kontrol kendaraan</h3><p>Gunakan kontrol yang sama seperti di dashboard. Konfirmasi dan syarat tiap tindakan tetap berlaku.</p><div id="acTabs"></div><div id="acTools"></div></article><article class="card acBox" id="acDictionary">
+<article class="card acBox"><h3>Kontrol kendaraan</h3><p>Gunakan kontrol yang sama seperti di dashboard. Konfirmasi dan syarat tiap tindakan tetap berlaku.</p><div class="physicalRule"><strong>Kontak ON saat relay terkunci</strong><p>Jika keduanya terkonfirmasi pada sampel yang sama, minta interval 5 detik selama 10 menit. Quick yang sedang berjalan tidak diperpanjang. Peringatan mengikuti pengaturan Kontak ON.</p>
+<button id="physicalToggle" class="btn btn-secondary" hidden></button></div><div id="acTabs"></div><div id="acTools"></div></article><article class="card acBox" id="acDictionary">
 <h3>Kamus perintah EC33</h3>
 <p>Label menunjukkan akses dari SAGAR TRACK. *Hanya lewat Flespi berarti kode tidak bisa dikirim dari web ini. Dukungan Flespi dan firmware belum tentu sama. Beberapa kode mungkin hanya berfungsi via SMS atau kanal servis.</p>
 <div class="dictFilter"><label>Cari kode atau fungsi<input id="dcFind" type="search" placeholder="Misalnya alarm, GPS, HBT" autocomplete="off"></label>

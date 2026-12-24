@@ -3949,3 +3949,10 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #vehicleManagementList .package-item .flex-1{min-width:130px;overflow-wrap:anywhere}
 .readNote:not(:empty){padding:14px 20px 0;font-size:14px}
 @media(max-width:520px){.vehGrid{grid-template-columns:1fr}#vehicleDialog{padding:16px}}
+
+.physicalBox{margin-bottom:18px}.physicalBox .card-body,.physicalRule{display:grid;gap:12px;line-height:1.55}
+.physicalBox summary{cursor:pointer;font-weight:600;padding:10px 0}
+.physicalBox button,.physicalRule button{justify-self:start}
+#physicalHistory{max-height:280px;overflow:auto}
+#physicalHistory p{border-bottom:1px solid #35465c;font-size:14px;padding:10px 0}
+.physicalRule{padding:14px;background:#14233a;color:#edf5ff;border-radius:12px}
