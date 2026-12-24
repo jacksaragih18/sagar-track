@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.20.2
+   VERSION 1.20.3
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.20.2",
+    VERSION: "1.20.3",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -56,7 +56,6 @@ const STATE = {
 
     notifications: [],
     securityEvents: [],
-    relayLogs: [],
 
     currentPage: "dashboard",
 
@@ -487,8 +486,8 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
-    paintLamp();$('physicalHistory').dataset.id='';$('physicalHistory').replaceChildren();
-    for(const k of ['physicalReport','physicalGPS','physicalQuick'])setText(k,'');
+    clearRelayReport();
+
     $('vehicleDialog').close();$('vehicleForm').reset();setText('readNote','');
     STATE.unreadTotal=null; STATE.readBusy=false;
     clearDistance();
@@ -500,7 +499,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();resetGuard();vrReset();
+    zoneReset();resetParking();resetRides();resetGuard();
 
     stopAutoRefresh();
     stopPlayback();
@@ -521,7 +520,6 @@ function resetPrivateState() {
 
     STATE.notifications = [];
     STATE.securityEvents = [];
-    STATE.relayLogs = [];
 
     STATE.history.points = [];
     STATE.history.index = 0;
@@ -536,7 +534,6 @@ function resetPrivateState() {
         "vehicleSelector",
         "notificationList",
         "securityEventList",
-        "vrLogs",
         "packageList",
         "vehicleManagementList"
     ].forEach(id => {
@@ -1456,11 +1453,11 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();resetGuard();vrReset();
+    zoneReset();resetParking();resetRides();resetGuard();
 
     clearDistance();
     if(STATE.currentPage==='advanced')acClose();
-    paintLamp();$('physicalHistory').dataset.id='';
+    clearRelayReport();
     STATE.vehicleId = vehicle.id;
     STATE.vehicleScope = String(vehicle.id);
 
@@ -1470,7 +1467,6 @@ async function selectVehicle(id) {
     clearQuota();
 
     STATE.securityEvents = [];
-    STATE.relayLogs = [];
 
     stopPlayback();
     clearHistory();
@@ -3874,13 +3870,7 @@ async function loadSecurity() {
     const selection =
         STATE.selectionGeneration;
 
-    const [security, relay] =
-        await Promise.all([
-            api(vehiclePath("security")),
-
-            api(vehiclePath("relay-logs"))
-        ]);
-
+    const security=await api(vehiclePath("security"));
     if (
         generation !== STATE.sessionGeneration ||
         selection !== STATE.selectionGeneration
@@ -3892,12 +3882,6 @@ async function loadSecurity() {
         security,
         "events",
         "security_events"
-    );
-
-    STATE.relayLogs = getArray(
-        relay,
-        "logs",
-        "relay_logs"
     );
 
     renderSecurity();
@@ -4854,7 +4838,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await Promise.all([refreshPhysical(),loadSecurity(),vrLoad(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
+                await Promise.all([refreshPhysical(),loadSecurity(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
 
                 break;
 
@@ -4911,7 +4895,7 @@ function startAutoRefresh() {
                 if (
                     STATE.currentPage === "security"
                 ) {
-                    await Promise.all([refreshPhysical(),parkingPanel(),loadSecurity(),vrLoad(),loadGuard()]);
+                    await Promise.all([refreshPhysical(),parkingPanel(),loadSecurity(),loadGuard()]);
                     if($("zoneForm").hidden)await zoneLoad();
                 }
 
@@ -5018,8 +5002,6 @@ function disablePendingControls() {
 
         "deleteVehicleButton",
 
-        "relayLockButton",
-        "relayUnlockButton",
 
         "quickTrackingButton",
 
@@ -5193,7 +5175,7 @@ function bindZones(){
 function bindEvents() {
     $('physicalRefresh').onclick=refreshPhysical;
     bindProfileAndRead();
-    vrBind();
+
     for(const [id,op] of [['guardRefresh','refresh'],['guardSave','mode'],['guardStart','start'],['guardStop','stop']])$(id).onclick=()=>loadGuard(op);
     $('guardList').onchange=guardRoute;
     $('parkForm').onsubmit=e=>{e.preventDefault();parkingPanel(true)};
@@ -5717,110 +5699,6 @@ async function loadGuard(op=''){
  finally{if(seq===guardSeq){guardBusy=false;for(const id of buttons)$(id).disabled=false}}
 }
 
-let vrSeq=0,vrBusy=false,vrState=null,vrIntent=null;
-const vrNames={enable:'Aktifkan simulasi',disable:'Nonaktifkan simulasi',lock:'Kunci virtual',unlock:'Buka virtual',cancel:'Batalkan permintaan'};
-function vrReset(){
- vrSeq++;vrBusy=false;vrState=null;vrIntent=null;
- $('vrDialog').close();$('vrForm').reset();$('vrLogs').replaceChildren();
- for(const k of ['vrLabel','vrNotice','vrPending'])setText(k,'');
- vrButtons();
-}
-function vrButtons(){
- const s=vrState,disabled=vrBusy||!s?.ready;
- const waiting=s?.pending==='wait';
- $('vrMode').disabled=disabled||waiting;
- $('vrCancel').textContent=waiting?'Batalkan penguncian':'Tolak';
- $('vrMode').textContent=s?.enabled?vrNames.disable:vrNames.enable;
- $('vrApprove').hidden=$('vrCancel').hidden=!s?.pending;
- if(waiting)$('vrApprove').hidden=true;
- $('vrApprove').disabled=$('vrCancel').disabled=disabled;
- $('relayLockButton').disabled=disabled||!s?.enabled||s.locked||!!s.pending;
- $('relayUnlockButton').disabled=disabled||!s?.enabled||!s.locked||!!s.pending;
-}
-async function vrLoad(intent=null){
- if(!STATE.vehicleId||vrBusy||(!intent&&$('vrDialog').open))return;
- const seq=++vrSeq;
- vrBusy=true;vrButtons();
- try{
-   if(intent){
-     const msg=await api(vehiclePath('relay-sim'),{method:'POST',body:intent,timeout:90000}).catch(e=>({message:e.message}));
-     intent.password='';
-     if(seq!==vrSeq)return;
-     if(msg.stage&&$('vrDialog').open&&vrIntent){
-       setText('vrNotice','');vrIntent={...vrIntent,ticket:msg.ticket,until:msg.until};
-       vrShow(msg.stage==='again'?'warning':'finish',msg);
-       return;
-     }
-     $('vrDialog').close();vrIntent=null;
-     if(seq!==vrSeq)return;
-     setText('vrNotice',msg.message);
-   }
-   const d=await api(vehiclePath('relay-sim'));
-   if(seq!==vrSeq)return;
-   vrState=d;
-   setText('vrLabel',!d.ready?'Verifikasi akun tidak tersedia':!d.enabled?'Simulasi nonaktif':d.locked?'Simulasi · Terkunci virtual':'Simulasi · Terbuka virtual');
-   setText('vrPending',d.pending==='wait'?'Menunggu ACC OFF dan 0 km/jam hingga '+formatDateTime(d.deadline)+'. Quick Tracking dikelola terpisah di Smart Parking.':d.pending?'Telegram meminta '+vrNames[d.pending]+' · hingga '+formatDateTime(d.deadline):'');
-   const box=$('vrLogs');box.replaceChildren();
-   if(!d.logs.length)box.textContent='Belum ada percobaan simulasi.';
-   for(const item of d.logs){
-     const el=document.createElement('div');
-     el.textContent=formatDateTime(item.ts)+' · '+item.origin+' · '+vrNames[item.action]+' · '+item.result;
-     box.append(el);
-   }
- }catch(e){
-   if(seq===vrSeq){vrState=null;setText('vrLabel','Perbarui status simulasi');setText('vrNotice',e.message)}
- }finally{if(seq===vrSeq){vrBusy=false;vrButtons()}}
-}
-function vrShow(stage,msg={}){
- const dialog=$('vrDialog'),form=$('vrForm'),pass=$('vrPassword'),word=$('vrWord');
- const warn=stage==='warning',finish=stage==='finish',secret=!warn&&!finish;
- form.reset();form.dataset.stage=stage;
- $('vrPassBox').hidden=pass.disabled=!secret;pass.required=secret;
- $('vrWordBox').hidden=word.disabled=!finish;word.required=finish;
- $('vrBack').textContent=warn?'Tidak, batalkan':'Batal';
- $('vrSubmit').disabled=false;$('vrBack').disabled=false;
- $('vrSubmit').textContent=warn?'Ya, lanjutkan':finish?'Aktifkan darurat':stage==='again'?'Verifikasi ulang':'Lanjutkan';
- setText('vrTitle',warn?'Aktifkan mode darurat?':finish?'Konfirmasi darurat':stage==='again'?'Masukkan kembali kata sandi':vrNames[vrIntent.op]+(vrIntent.telegram?' · Telegram':''));
- setText('vrHelp',warn?'ACC '+(msg.acc?'ON':'OFF')+' · '+msg.speed+' km/jam. Kunci virtual menunggu ACC OFF dan 0 km/jam maksimal 30 menit. Quick Tracking akan meminta interval GPS nyata 5 detik selama 30 menit.':finish?'Pelaporan GPS nyata akan diminta setiap 5 detik. Quick yang sudah aktif tetap mengikuti jadwal semula. Pembatalan kunci tidak menghentikan Quick. Relay fisik tetap sama.':stage==='again'?'Verifikasi kedua untuk permintaan darurat.':vrIntent.op==='cancel'?'Batalkan permintaan saja. Quick Tracking tetap terpisah.':vrIntent.op!=='lock'?'Relay fisik tidak berubah.':'Relay fisik tidak berubah. Jika ACC OFF dan kecepatan 0 km/jam, kata sandi langsung memproses kunci virtual.');
- if(stage==='ask'){
-   pass.required=false;pass.disabled=true;$('vrPassBox').hidden=true;
-   const off=vrIntent.op==='lock';
-   setText('vrTitle',off?'Apakah Anda ingin mematikan relay virtual?':'Apakah Anda ingin menyalakan relay virtual?');
-   setText('vrHelp','Simulasi '+(off?'OFF':'ON')+' · Relay fisik motor tidak berubah. Pilih Ya untuk melanjutkan ke verifikasi kata sandi akun.');
-   $('vrBack').textContent='Tidak';$('vrSubmit').textContent='Ya';
-   if(!dialog.open)dialog.showModal();
-   $('vrBack').focus();return;
- }
- if(!dialog.open)dialog.showModal();
- (warn?$('vrBack'):finish?word:pass).focus();
-}
-function vrBind(){
- const dlg=$('vrDialog'),form=$('vrForm');
- for(const [id,act] of [['vrMode','mode'],['relayLockButton','lock'],['relayUnlockButton','unlock'],['vrApprove','approve'],['vrCancel','cancel']]){
-   $(id).onclick=()=>{
-     if(!vrState||vrBusy)return;
-     const op=act==='mode'?vrState.enabled?'disable':'enable':act==='approve'?vrState.pending:act;
-     if(!op)return;
-     vrIntent={op,rev:vrState.rev,telegram:act==='approve',confirm:true};
-     setText('vrTitle',vrNames[op]+(vrIntent.telegram?' · Telegram':''));
-     vrShow(op==='lock'||op==='unlock'?'ask':'first');
-   };
- }
- $('vrBack').onclick=()=>dlg.close();
- dlg.onclose=()=>{if(!dlg.open){form.reset();vrIntent=null}};dlg.oncancel=e=>{if($('vrSubmit').disabled)e.preventDefault()};
- form.onsubmit=e=>{
-   e.preventDefault();if(!vrIntent||vrBusy)return;
-   const stage=form.dataset.stage;
-   if(stage==='ask'){vrShow('first');return}
-   if(stage==='warning'){vrShow('again');return}
-   const payload={...vrIntent,...(stage==='finish'?{step:'finish',word:$('vrWord').value}:{password:$('vrPassword').value,...(stage==='again'?{step:'again',agree:true}:{})})};
-   form.reset();$('vrSubmit').disabled=true;$('vrBack').disabled=true;
-   setText('vrHelp','Memverifikasi dan memeriksa data terbaru…');
-   setText('vrNotice','Memverifikasi…');vrLoad(payload);
- };
- $('vrRefresh').onclick=()=>{setText('vrNotice','');vrLoad()};
-}
-
 async function initialize() {
     if (STATE.initialized) {
         return;
@@ -5866,7 +5744,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.20.2
+   VERSION 1.20.3
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -5917,7 +5795,6 @@ function acBuild(commands){
  ['Tracking & hemat daya','syncTimer',()=>loadVehicleSettings()],
  ['Darurat & Smart Parking','guardStart',()=>loadGuard('refresh')],
  ['Anti-Tamper','parkSubmit',()=>parkingPanel()],
- ['Simulasi relay','vrMode',()=>Promise.all([loadSecurity(),vrLoad()])],
  ['SIM & pengingat','simScan',()=>loadInternet()]];
  for(const [title,id,load] of groups){
   acButton($('acTabs'),title,async()=>{
@@ -6266,7 +6143,7 @@ const acLibrary=[
   "Keamanan",
   "RELAY,1#",
   "Permintaan penguncian fisik",
-  "Dapat memengaruhi mesin sesuai instalasi. Terminal SAGAR TRACK menolak perubahan relay fisik. Simulasi tidak mengubah keluaran.",
+  "Dapat memengaruhi mesin sesuai instalasi. Terminal SAGAR TRACK menolak perubahan relay fisik. Panel web hanya menampilkan laporan EC33.",
   "M"
  ],
  [
@@ -6418,44 +6295,37 @@ function bindProfileAndRead(){
  };
 }
 
-let relayViewSeq=0,ecExpiry=0;
-function paintLamp(state='unknown'){
+let relayViewSeq=0,ecExpiry=0,lastRelay=null;
+function clearRelayReport(){
+ relayViewSeq++;lastRelay=null;paintRelayReport();
+}
+function paintRelayReport(failed=false){
  clearTimeout(ecExpiry);
- $('ecLamp').dataset.state=state;
- setText('ecLamp',state==='on'?'ON · Relay 0 · Terbuka':state==='off'?'OFF · Relay 1 · Terkunci':'Status EC33 belum terkonfirmasi');
+ const r=lastRelay;
+ const left=r?120000-(Date.now()-r.stamp*1000):0;
+ const fresh=!failed&&r?.current&&left>0&&left<=130000;
+ $('ecLamp').dataset.state=fresh?(r.locked?'off':'on'):'unknown';
+ setText('ecLamp',r?(r.locked?'OFF · Relay 1 · Terkunci':'ON · Relay 0 · Terbuka'):'Status belum diketahui');
+ const note=failed?'Pembaruan gagal':fresh?'Laporan terbaru':r?'Data lama atau belum terkonfirmasi':'Belum ada laporan';
+ setText('physicalReport',note+(r?' · '+formatDateTime(r.stamp):''));
+ if(fresh)ecExpiry=setTimeout(()=>paintRelayReport(),left+10);
 }
-function updateLamp(d){
- const age=Date.now()/1000-Number(d.stamp);
- if(!d.current||typeof d.locked!=='boolean'||!Number.isFinite(age)||age>=120||age< -10){paintLamp();return false;}
- paintLamp(d.locked?'off':'on');
- ecExpiry=setTimeout(()=>{paintLamp();setText('physicalReport','Laporan EC33 lebih dari 120 detik · '+formatDateTime(d.stamp));setText('physicalGPS','Perbarui untuk memeriksa ulang posisi dan ACC.')},(120-age)*1000);
- return true;
-}
-async function refreshPhysical(manual=false){
- if(!STATE.vehicleId)return;
+async function refreshPhysical(){
+ if(!STATE.vehicleId){clearRelayReport();return}
  const rev=++relayViewSeq,id=STATE.vehicleId,session=STATE.sessionGeneration;
  const valid=()=>rev===relayViewSeq&&session===STATE.sessionGeneration&&id===STATE.vehicleId;
- const list=$('physicalHistory');
- if(list.dataset.id!==String(id))paintLamp();
- if(list.dataset.id!==String(id)){
-  list.dataset.id=String(id);list.replaceChildren();
-  setText('physicalReport','Memeriksa laporan…');setText('physicalGPS','');setText('physicalQuick','');
- }
+ if(lastRelay?.id!==id){lastRelay=null;paintRelayReport()}
  try{
   const d=await api(vehiclePath('relay-view'),{timeout:18000});
   if(!valid())return;
-  const recent=updateLamp(d);
-  setText('physicalReport',d.locked==null?'Belum ada data relay':(d.locked?'EC33 melaporkan terkunci':'EC33 melaporkan terbuka')+' · '+(recent?'laporan terbaru':'data lama atau waktu tidak valid')+' · '+formatDateTime(d.stamp));
-  setText('physicalGPS','ACC '+(d.acc==null?'belum terkonfirmasi':d.acc?'ON':'OFF')+' · '+(d.fix?'Posisi valid · '+d.speed+' km/jam':'Posisi atau kecepatan belum valid dalam 120 detik')+' · '+formatDateTime(d.fixTime));
-  setText('physicalQuick','Quick saat kontak ON dan relay terkunci · '+(d.enabled?'Aktif':'Nonaktif'));
-  list.replaceChildren();
-  if(!d.rows.length)list.textContent='Menunggu sampel relay dari webhook atau Cron.';
-  for(const row of d.rows){
-   const p=document.createElement('p');
-   p.textContent=formatDateTime(row.stamp)+' · '+(row.incident?'Kontak ON saat terkunci':row.locked?'Terkunci':'Terbuka')+(row.note?' · '+row.note:'');
-   list.append(p);
-  }
- }catch(e){if(valid()){paintLamp();setText('physicalReport','Pembaruan gagal. '+e.message);setText('physicalGPS','');setText('physicalQuick','')}}
+  const live=typeof d.locked==='boolean'&&Number.isFinite(d.stamp)&&d.stamp>0;
+  const row=d.rows?.[0];
+  const sample=live?{id,locked:d.locked,stamp:d.stamp,current:d.current===true}:
+    row&&[0,1].includes(row.locked)&&Number.isFinite(row.stamp)?{id,locked:!!row.locked,stamp:row.stamp,current:false}:null;
+  if(sample&&(!lastRelay||sample.stamp>=lastRelay.stamp))lastRelay=sample;
+  else if(lastRelay)lastRelay.current=false;
+  paintRelayReport();
+ }catch{if(valid())paintRelayReport(true)}
 }
 function configureRelayQuick(d){
  const btn=$('physicalToggle');btn.hidden=typeof d.relayQuick!=='boolean';

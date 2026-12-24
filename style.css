@@ -3894,21 +3894,7 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #guardDetails a{color:#408dfc}
 @media(max-width:760px){.guardGrid{grid-template-columns:1fr}}
 
-.vrBox,#vrForm{display:grid;gap:14px;line-height:1.55}
-.vrBox [hidden]{display:none}
-#vrDialog{margin:auto;width:min(440px,92vw);border-radius:16px;background:var(--surface);color:var(--text);border:1px solid var(--border);padding:22px}
-#vrDialog::backdrop{background:rgb(4 12 28 / .65)}
-#vrForm input{width:100%;margin-top:8px}
-#vrLogs{max-height:360px;overflow:auto}
-#vrLogs>div{padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
-#vrPending,#vrNotice{overflow-wrap:anywhere;font-size:14px}
 
-#vrDialog{max-height:90dvh;overflow:auto}
-#vrForm{display:grid;gap:16px}
-#vrForm [hidden]{display:none!important}
-#vrHelp,#vrPending{line-height:1.6}
-#vrForm input{padding:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px}
-#vrForm[data-stage=warning] h3,#vrForm[data-stage=finish] h3{color:#db8532}
 
 .quick-fix{padding:12px 14px;margin:12px 0;border:1px solid #cc942a77;border-radius:10px;background:#d9a12216;line-height:1.55;font-size:13px}
 .quick-fix[data-fresh=true]{background:#12b98115;border-color:#12b98180}
@@ -3953,18 +3939,12 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .physicalBox{margin-bottom:18px}.physicalBox .card-body,.physicalRule{display:grid;gap:12px;line-height:1.55}
 .physicalBox summary{cursor:pointer;font-weight:600;padding:10px 0}
 .physicalBox button,.physicalRule button{justify-self:start}
-#physicalHistory{max-height:280px;overflow:auto}
-#physicalHistory p{border-bottom:1px solid #35465c;font-size:14px;padding:10px 0}
 .physicalRule{padding:14px;background:#14233a;color:#edf5ff;border-radius:12px}
 .ecLamp{display:flex;align-items:center;gap:14px;min-height:50px;font-weight:700;font-size:18px}
 .ecLamp::before{content:"";display:block;width:22px;height:22px;border-radius:50%;border:2px solid #97a5bc;background:#64748b;flex-shrink:0}
-.simSwitch{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
-.simSwitch button{display:grid;gap:3px;padding:14px 6px;border:1px solid #ffffff40;border-radius:12px;color:white;font-size:21px;font-weight:800;cursor:pointer}
-.simSwitch button small{font-size:13px;font-weight:500;color:white}
-#relayLockButton{background:#c12736}#relayUnlockButton{background:#08764d}
-.simSwitch button:disabled{opacity:.53;cursor:not-allowed}
-.simSwitch button:focus-visible{outline:3px solid #91c2ff;outline-offset:3px}
 
 .ecLamp[data-state=on]::before{background:radial-gradient(circle at 34% 28%,#e5fff0,#39f69c 38%,#00aa60 94%);border-color:#99ffca;box-shadow:0 0 0 5px #22c57622,0 0 17px #2ce993aa}
 .ecLamp[data-state=off]::before{background:#060b12;border-color:#57667e;box-shadow:inset 0 3px 6px #000}
 .ecLamp[data-state=unknown]::before{background:#788499;border-color:#b7c3d4;box-shadow:none}
+
+.statusWide{display:grid;grid-template-columns:minmax(0,1fr);margin-bottom:18px}#physicalReport{font-size:14px;font-weight:400;opacity:.85}

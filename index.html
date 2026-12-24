@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.20.2">
+    <link rel="stylesheet" href="./style.css?v=1.20.3">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.20.2"></script>
+    <script defer src="./app.js?v=1.20.3"></script>
 </head>
 
 <body>
@@ -297,7 +297,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.20.2
+                Version 1.20.3
 
             </div>
 
@@ -1378,51 +1378,21 @@
 
                     <h2>Keamanan Kendaraan</h2>
 
-                    <p>Kontrol manual dan pemantauan keamanan.</p>
+                    <p>Pemantauan relay dan keamanan parkir.</p>
 
                 </div>
 
             </div>
 
             <article class="card physicalBox">
-<div class="card-header"><h3>Relay fisik · EC33</h3><button class="btn btn-secondary" id="physicalRefresh">Perbarui</button></div>
+<div class="card-header"><h3>Status terakhir relay · EC33</h3><button class="btn btn-secondary" id="physicalRefresh">Perbarui</button></div>
 <div class="card-body">
 <div id="ecLamp" class="ecLamp" data-state="unknown" role="status">Menunggu laporan EC33</div>
 <h3 id="physicalReport" role="status">Memeriksa laporan…</h3>
-<p id="physicalGPS"></p><p id="physicalQuick"></p>
-<p class="text-muted">Status dari EC33 tidak memastikan kondisi rangkaian starter. Panel ini hanya untuk pemantauan.</p>
-<button class="btn btn-secondary" data-nav="advanced">Atur Quick di Advanced Control</button>
-<details><summary>Riwayat laporan EC33 · 20 catatan terakhir</summary><div id="physicalHistory"></div></details>
 </div></article>
-<div class="grid-2">
+<div class="statusWide">
 
-                <article class="card">
-
-                    <div class="card-header">
-
-                        <h3>Simulasi relay</h3>
-
-                    </div>
-
-                    <div class="card-body">
-
-                        <div class="vrBox">
- <strong id="vrLabel">Memuat simulasi…</strong>
- <p>Hanya uji perangkat lunak. Tidak ada perintah relay ke EC33.</p>
- <div class="button-group"><button id="vrMode" class="btn btn-primary" disabled>Aktifkan simulasi</button>
- <button id="vrRefresh" class="btn btn-secondary">Perbarui</button></div>
- <div class="simSwitch"><button type="button" id="relayLockButton" disabled>OFF<small>Kunci virtual</small></button>
-<button type="button" id="relayUnlockButton" disabled>ON<small>Buka virtual</small></button></div>
- <small>Kunci normal memerlukan GPS online, ACC OFF dan 0 km/jam. Data maksimal 120 detik. Saat ACC ON atau bergerak, tersedia permintaan darurat tertunda.</small>
- <p id="vrPending"></p>
- <div class="button-group"><button id="vrApprove" class="btn btn-primary" hidden>Tinjau permintaan</button>
- <button id="vrCancel" class="btn btn-secondary" hidden>Tolak</button></div>
- <p role="status" id="vrNotice"></p>
- </div>
-
-                    </div>
-
-                </article>
+                
 
                 <article class="card">
 
@@ -1561,7 +1531,7 @@
 
             </article>
 
-            <div class="grid-2">
+            <div class="statusWide">
 
                 <article class="card">
 
@@ -1580,22 +1550,7 @@
 
                 </article>
 
-                <article class="card">
-
-                    <div class="card-header">
-
-                        <h3>Riwayat simulasi relay</h3>
-
-                    </div>
-
-                    <div id="vrLogs"
-                         class="card-body event-list">
-
-                        Memuat data...
-
-                    </div>
-
-                </article>
+                
 
             </div>
 
@@ -2521,7 +2476,7 @@
 
                             </button>
 
-<small>Simulasi relay menggunakan kata sandi akun saat ini.</small>
+
 
                         </div>
 
@@ -2682,12 +2637,6 @@
 <p id="quotaError" role="alert"></p>
 <div class="button-group"><button type="button" id="quotaCancel" class="btn btn-secondary">Batal</button><button id="quotaSave" type="submit" class="btn btn-primary">Simpan</button></div>
 </form></dialog>
-<dialog id="vrDialog" aria-labelledby="vrTitle">
- <form id="vrForm"><h3 id="vrTitle"></h3>
- <p id="vrHelp" role="status"></p>
- <label id="vrWordBox" hidden>Ketik KONFIRMASI<input id="vrWord" autocomplete="off" pattern="KONFIRMASI" maxlength="10"></label>
- <label id="vrPassBox">Kata sandi akun<input type="password" id="vrPassword" required maxlength="128" autocomplete="off"></label>
- <div class="button-group"><button type="button" id="vrBack" class="btn btn-secondary">Batal</button>
- <button class="btn btn-primary" id="vrSubmit" type="submit">Konfirmasi simulasi</button></div></form></dialog>
+
 </body>
 </html>
