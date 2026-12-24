@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.17.0">
+    <link rel="stylesheet" href="./style.css?v=1.19.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.17.0"></script>
+    <script defer src="./app.js?v=1.19.0"></script>
 </head>
 
 <body>
@@ -254,6 +254,7 @@
 
             </button>
 
+            <button class="nav-item" data-nav="advanced"><span class="nav-icon" aria-hidden="true">&gt;_</span><span>Advanced Control</span></button>
             <button class="nav-item"
                     data-nav="settings">
 
@@ -296,7 +297,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.17.0
+                Version 1.19.0
 
             </div>
 
@@ -1790,7 +1791,39 @@
              06. NOTIFIKASI
         ====================================== -->
 
-        <section id="pageNotifications"
+        <section class="page" id="pageAdvanced" data-page="advanced" hidden>
+<div class="page-heading"><div><h2>Advanced Control</h2><p id="acVehicle"></p></div><button class="btn btn-secondary" id="acLock" hidden>Kunci menu</button></div>
+<form class="card acBox" id="acGate">
+<h3>Verifikasi akun</h3><p>Masukkan kata sandi akun SAGAR TRACK. Akses berlaku paling lama 5 menit dan berakhir saat keluar dari menu.</p>
+<label>Kata sandi akun<input id="acPass" type="password" autocomplete="current-password" maxlength="128" required></label>
+<button class="btn btn-primary" id="acEnter">Buka Advanced Control</button><output id="acError" role="alert"></output>
+</form>
+<div id="acPanel" hidden>
+<div class="acGrid">
+<article class="card acBox"><h3>Terminal EC33</h3>
+<form id="acForm"><label>Kode perintah<input id="acInput" placeholder="STATUS#" list="acOptions" maxlength="32" autocomplete="off" required></label><datalist id="acOptions"></datalist><output id="acHint" aria-live="polite"></output>
+<div class="button-group"><button class="btn btn-primary" id="acSend">Kirim perintah</button><button class="btn btn-secondary" type="reset">Bersihkan</button></div></form>
+<output id="acStatus" role="status">Pilih kode atau ketik langsung. Batas tunggu perangkat 30 detik.</output>
+<pre id="acReply"></pre><div class="button-group"><button class="btn btn-secondary" id="acCopy">Salin respons</button><button class="btn btn-secondary" id="acJson">Lihat JSON</button></div>
+</article>
+<article class="card acBox"><h3>Perintah cepat · diizinkan</h3><p>Pilih untuk mengisi terminal, lalu tekan Kirim. Semua kode di sini hanya membaca data.</p><div id="acCodes"></div></article>
+</div>
+<article class="card acBox"><h3>Kontrol kendaraan</h3><p>Gunakan kontrol yang sama seperti di dashboard. Konfirmasi dan syarat tiap tindakan tetap berlaku.</p><div id="acTabs"></div><div id="acTools"></div></article><article class="card acBox" id="acDictionary">
+<h3>Kamus perintah EC33</h3>
+<p>Label menunjukkan akses dari SAGAR TRACK. *Hanya lewat Flespi berarti kode tidak bisa dikirim dari web ini. Dukungan Flespi dan firmware belum tentu sama. Beberapa kode mungkin hanya berfungsi via SMS atau kanal servis.</p>
+<div class="dictFilter"><label>Cari kode atau fungsi<input id="dcFind" type="search" placeholder="Misalnya alarm, GPS, HBT" autocomplete="off"></label>
+<label>Akses<select id="dcMode"><option value="">Semua akses</option><option value="read">Diizinkan di terminal</option><option value="tool">Lewat tombol SAGAR</option><option value="ref">Hanya lewat Flespi*</option></select></label>
+<label>Kategori<select id="dcCat"><option value="">Semua kategori</option></select></label>
+<button id="dcReset" class="btn btn-secondary" type="button">Reset filter</button></div>
+<output id="dcCount" role="status"></output><div id="dcList"></div>
+<details><summary>Sumber dan batas penggunaan</summary>
+<p>Uji TRACK-NMAX berasal dari pengujian sebelumnya. Entri lain adalah referensi lintas versi, belum dikonfirmasi untuk firmware Golacak GL29 EC33. Tanda &lt;…&gt; menandai parameter. Jangan memasukkan kata sandi atau data SIM ke pencarian. Terminal hanya meneruskan kode baca yang diizinkan Worker.</p>
+<a href="https://system.mobidrive.com.br/downloads/Manual_EC33.pdf#page=12" target="_blank" rel="noopener noreferrer">Manual EC33 Quectel · halaman 12–16</a> · <a href="https://central.smartgps.com.br/equipamentos/ec33" target="_blank" rel="noopener noreferrer">Panduan SmartGPS EC33</a></details>
+</article>
+
+<article class="card acBox"><h3>Riwayat terminal · WIB</h3><div class="button-group"><label>Filter tanggal<input type="date" id="acDay"></label><button class="btn btn-secondary" id="acRefresh">Perbarui</button></div><div id="acRows"></div></article>
+</div></section>
+<section id="pageNotifications"
                  class="page"
                  data-page="notifications"
                  hidden>
@@ -1846,10 +1879,11 @@
                 <div class="card-header">
 
                     <h3>Pemberitahuan Terbaru</h3>
+<button type="button" class="btn btn-primary btn-sm" id="readAll" disabled>Tandai semua sudah dibaca</button>
 
                 </div>
 
-                <div id="notificationList"
+                <p class="readNote" id="readNote" role="status"></p><div id="notificationList"
                      class="card-body notification-list">
 
                     Memuat notifikasi...
@@ -2041,9 +2075,7 @@
 
                     <div class="card-footer button-group">
 
-                        <button id="editVehicleButton"
-                                class="btn btn-primary"
-                                disabled>
+                        <button id="editVehicleButton" class="btn btn-primary" type="button">
 
                             Edit Kendaraan
 
@@ -2607,6 +2639,17 @@
 
 </noscript>
 
+<dialog id="vehicleDialog" aria-labelledby="vehTitle">
+<form id="vehicleForm"><h2 id="vehTitle">Edit kendaraan</h2>
+<p id="vehTarget"></p><div class="vehGrid">
+<label>Nama kendaraan *<input name="name" required maxlength="60" placeholder="TRACK-NMAX"></label>
+<label>Jenis kendaraan<select name="vehicle_type"><option value="motorcycle">Sepeda motor</option><option value="car">Mobil</option><option value="other">Lainnya</option></select></label>
+<label>Nomor polisi<input name="plate_number" maxlength="20" placeholder="BK 1234 ABC"></label>
+<label>Merek<input name="brand" maxlength="50" placeholder="Yamaha"></label>
+<label>Model<input name="model" maxlength="60" placeholder="NMAX"></label>
+<label>Tahun kendaraan<input name="vehicle_year" type="number" min="1886" step="1" inputmode="numeric"></label>
+<label>Warna<input name="color" maxlength="40" placeholder="Hitam"></label>
+</div><p id="vehError" role="alert"></p><div class="button-group"><button type="button" id="vehCancel" class="btn btn-secondary">Batal</button><button id="vehSave" class="btn btn-primary">Simpan kendaraan</button></div></form></dialog>
 <dialog id="quotaDialog" aria-labelledby="quotaTitle">
 <form id="quotaForm">
 <h3 id="quotaTitle">Paket</h3>

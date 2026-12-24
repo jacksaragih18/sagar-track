@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.17.0
+   VERSION 1.19.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.17.0",
+    VERSION: "1.19.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -477,6 +477,7 @@ function getSession() {
     } catch { return null; }
 }
 function clearSession() {
+    if(STATE.currentPage==='advanced')acClose();
     const old = STATE.token || getSession();
     STATE.token = null;
     isRemembered = false;
@@ -486,6 +487,8 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
+    $('vehicleDialog').close();$('vehicleForm').reset();setText('readNote','');
+    STATE.unreadTotal=null; STATE.readBusy=false;
     clearDistance();
     resetTelegram();
     sessionLoad++;
@@ -1454,6 +1457,7 @@ async function selectVehicle(id) {
     zoneReset();resetParking();resetRides();resetGuard();vrReset();
 
     clearDistance();
+    if(STATE.currentPage==='advanced')acClose();
     STATE.vehicleId = vehicle.id;
     STATE.vehicleScope = String(vehicle.id);
 
@@ -1640,7 +1644,7 @@ function renderVehicleManagement() {
                 [
                     vehicle.brand,
                     vehicle.model,
-                    vehicle.vehicle_year,
+                    vehicle.vehicle_year, vehicle.color,
                     vehicle.plate_number
                 ].filter(Boolean).join(" · ")
             )
@@ -1662,7 +1666,9 @@ function renderVehicleManagement() {
             }
         );
 
-        item.append(info, button);
+        const edit=createElement('button','btn btn-secondary btn-sm','Edit');
+        edit.type='button';edit.onclick=()=>openVehicle(vehicle);
+        item.append(info, button, edit);
 
         container.appendChild(item);
     }
@@ -4483,7 +4489,9 @@ async function telegramPanel(op=''){
     }finally{if(revision===tgRevision){tgBusy=false;buttons.forEach(b=>b.disabled=false)}}
 }
 
+let notifSeq=0;
 async function loadNotifications() {
+    const seq=++notifSeq;
     const generation =
         STATE.sessionGeneration;
 
@@ -4497,6 +4505,8 @@ async function loadNotifications() {
         return;
     }
 
+    if(seq!==notifSeq)return;
+    STATE.unreadTotal=data.unread;
     STATE.notifications = getArray(
         data,
         "notifications",
@@ -4508,7 +4518,7 @@ async function loadNotifications() {
 }
 
 function renderNotifications() {
-    const unread =
+    const unread = STATE.unreadTotal ??
         STATE.notifications.filter(
             notification =>
                 booleanOrNull(
@@ -4526,6 +4536,8 @@ function renderNotifications() {
         unread === 0
     );
 
+    $('readAll').disabled=STATE.readBusy||!unread;
+    if(unread&&!STATE.readBusy)setText('readNote','');
     const container =
         $("notificationList");
 
@@ -4740,6 +4752,7 @@ const PAGE_TITLES = {
     history: "Riwayat Perjalanan",
     security: "Keamanan",
     internet: "Internet & Kuota",
+    advanced: "Advanced Control",
     notifications: "Notifikasi",
     settings: "Pengaturan"
 };
@@ -4758,6 +4771,7 @@ async function navigate(page) {
         stopPlayback();
     }
 
+    if(STATE.currentPage==='advanced')acClose();
     STATE.currentPage = page;
 
     $$("[data-page]").forEach(
@@ -4859,6 +4873,7 @@ async function loadCurrentPageData() {
 
                 break;
 
+            case "advanced": acInit();break;
             case "notifications":
                 await Promise.all([telegramPanel(),loadNotifications(),fpPanel()]);
 
@@ -5010,7 +5025,7 @@ function unavailable(feature) {
 function disablePendingControls() {
     [
         "addVehicleButton",
-        "editVehicleButton",
+
         "deleteVehicleButton",
 
         "relayLockButton",
@@ -5186,6 +5201,7 @@ function bindZones(){
 }
 
 function bindEvents() {
+    bindProfileAndRead();
     vrBind();
     for(const [id,op] of [['guardRefresh','refresh'],['guardSave','mode'],['guardStart','start'],['guardStop','stop']])$(id).onclick=()=>loadGuard(op);
     $('guardList').onchange=guardRoute;
@@ -5849,5 +5865,554 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.17.0
+   VERSION 1.19.0
    ===================================================== */
+
+const AC={key:'',rev:0,back:[],timer:0};
+function acReturn(){
+ for(const [node,marker] of AC.back)marker.replaceWith(node);
+ AC.back=[];
+}
+function acClose(msg=''){
+ const {key,path}=AC;
+ AC.rev++;AC.key='';clearTimeout(AC.timer);acReturn();
+ if(key&&getSession())api(path+'close',{method:'POST',body:{key},keepalive:true}).catch(()=>{});
+ $('acPanel').hidden=$('acLock').hidden=true;$('acGate').hidden=false;
+ $('acPass').value=$('acInput').value=$('acDay').value='';
+ $('acSend').disabled=$('acEnter').disabled=false;
+ for(const id of ['acRows','acCodes','acTabs','acReply','acOptions','acStatus'])$(id).replaceChildren();
+ $('dcList').replaceChildren();$('dcFind').value='';setText('acHint','');
+ AC.data=null;setText('acError',msg);setText('acJson','Lihat JSON');
+}
+function acInit(){
+ acClose();setText('acVehicle',vehicleName(selectedVehicle())+' · EC33');
+ $('acLock').onclick=()=>acClose();
+ $('acGate').onsubmit=async e=>{
+  e.preventDefault();if($('acEnter').disabled)return;
+  const rev=AC.rev,password=$('acPass').value,path=vehiclePath('advanced-');
+  $('acPass').value='';$('acEnter').disabled=true;setText('acError','Memeriksa akun…');
+  try{
+   const d=await api(path+'open',{method:'POST',body:{password}});
+   if(rev!==AC.rev){api(path+'close',{method:'POST',body:{key:d.key}}).catch(()=>{});return}
+   AC.path=path;AC.key=d.key;AC.timer=setTimeout(()=>acClose('Akses berakhir. Masuk kembali.'),300000);
+   $('acGate').hidden=true;$('acPanel').hidden=$('acLock').hidden=false;
+   acBuild(d.commands);acHistory();
+  }catch(err){if(rev===AC.rev)acClose(err.message)}
+  finally{if(rev===AC.rev)$('acEnter').disabled=false}
+ };
+}
+function acButton(parent,label,fn){
+ const b=document.createElement('button');b.type='button';b.className='btn btn-secondary';b.textContent=label;b.onclick=fn;parent.append(b);return b
+}
+function acBuild(commands){
+ const labels={'STATUS#':'Sinyal dan GPS','WHERE#':'Lokasi perangkat','PARAM#':'Parameter','TIMER#':'Interval ON / OFF','RELAY#':'Status relay','SENALM#':'Alarm getaran','SENSORSET#':'Pengaturan sensor'};
+ const fill=c=>{$('acInput').value=c;$('acInput').oninput?.();$('acInput').focus()};
+ for(const c of commands){
+  $('acOptions').append(new Option(labels[c],c));
+  acButton($('acCodes'),c+'  ·  '+labels[c],()=>fill(c));
+ }
+ setText('acStatus','Pilih perintah. Batas tunggu EC33 30 detik.');
+ const groups=[
+ ['Tracking & hemat daya','syncTimer',()=>loadVehicleSettings()],
+ ['Darurat & Smart Parking','guardStart',()=>loadGuard('refresh')],
+ ['Anti-Tamper','parkSubmit',()=>parkingPanel()],
+ ['Simulasi relay','vrMode',()=>Promise.all([loadSecurity(),vrLoad()])],
+ ['SIM & pengingat','simScan',()=>loadInternet()]];
+ for(const [title,id,load] of groups){
+  acButton($('acTabs'),title,async()=>{
+   if(!AC.key)return;
+   acReturn();const node=$(id).closest('article')||$(id).closest('.card');
+   const marker=document.createComment('home');node.before(marker);AC.back.push([node,marker]);$('acTools').append(node);
+   try{await load()}catch(e){handleError(e)}
+  });
+ }
+ acDictionary(commands,fill);
+ $('acRefresh').onclick=$('acDay').onchange=acHistory;
+ $('acForm').onreset=()=>{setText('acHint','');AC.data=null;setText('acReply','');setText('acStatus','');setText('acJson','Lihat JSON')};
+ $('acForm').onsubmit=async e=>{
+  e.preventDefault();const cmd=$('acInput').value.trim().toUpperCase(),rev=AC.rev;
+  if(!AC.key||$('acSend').disabled)return;
+  if(!commands.includes(cmd))return setText('acStatus','Tidak diizinkan di terminal. Lihat kolom akses pada kamus.');
+  $('acSend').disabled=true;AC.data=null;setText('acReply','');setText('acJson','Lihat JSON');setText('acStatus','Menunggu '+cmd+' …');
+  try{
+   const d=await api(vehiclePath('command'),{method:'POST',body:{key:AC.key,command:cmd},timeout:60000});
+   if(rev!==AC.rev)return;
+   AC.data=d;setText('acStatus',cmd+' · '+d.state+' · '+(d.ms/1000).toFixed(1)+' dtk');
+   setText('acReply',d.response||'Tidak ada balasan perangkat.');
+  }catch(err){if(rev===AC.rev){if(err.status===403)acClose(err.message);else setText('acStatus',err.message)}}
+  finally{if(rev===AC.rev){$('acSend').disabled=false;acHistory()}}
+ };
+ $('acJson').onclick=()=>{if(!AC.data)return;const show=$('acJson').textContent==='Lihat JSON';setText('acReply',show?JSON.stringify(AC.data,null,2):AC.data.response||'Tidak ada balasan perangkat.');setText('acJson',show?'Lihat teks':'Lihat JSON')};
+ $('acCopy').onclick=async()=>{if(AC.data)try{await navigator.clipboard.writeText($('acReply').textContent);setText('acStatus','Respons disalin.')}catch{setText('acStatus','Pilih teks dan salin manual.')}};
+}
+async function acHistory(){
+ const rev=AC.rev,day=$('acDay').value,list=$('acRows');if(!AC.key)return;
+ try{
+ const d=await api(AC.path+'log',{method:'POST',body:{key:AC.key,day}});
+ if(rev!==AC.rev||day!==$('acDay').value)return;
+ list.textContent=d.rows.length?'':'Belum ada riwayat untuk pilihan ini.';
+ for(const r of d.rows){
+  const row=document.createElement('div');row.className='detail-row';row.textContent=new Date(r.at*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' · '+r.state+' · '+(r.ms==null?'—':r.ms+' ms');
+  acButton(row,'Pakai '+r.cmd,()=>{$('acInput').value=r.cmd;$('acInput').oninput?.();$('acInput').focus()});list.append(row)
+ }
+ }catch(err){if(rev===AC.rev){if(err.status===403)acClose(err.message);else list.textContent=err.message}}
+}
+window.addEventListener('pagehide',()=>{if(AC.key)acClose()});
+
+const acLibrary=[
+ [
+  "Perangkat",
+  "STATUS#",
+  "Status perangkat",
+  "Periksa koneksi data, sinyal seluler, satelit, ACC, pengisian dan status Defense.",
+  "U"
+ ],
+ [
+  "Perangkat",
+  "PARAM#",
+  "Parameter aktif",
+  "Lihat ringkasan interval, heartbeat, sensor dan zona waktu. Identitas SIM disamarkan di terminal.",
+  "U"
+ ],
+ [
+  "Lokasi",
+  "WHERE#",
+  "Posisi terakhir",
+  "Baca koordinat, arah dan kecepatan. Waktu balasan belum tentu sama dengan waktu posisi GPS.",
+  "U"
+ ],
+ [
+  "Pelacakan",
+  "TIMER#",
+  "Interval lokasi",
+  "Baca interval laporan saat kontak ON dan OFF dalam detik. Periksa waktu posisi untuk memastikan pembaruan.",
+  "U"
+ ],
+ [
+  "Keamanan",
+  "RELAY#",
+  "Status relay",
+  "Baca status keluaran yang dilaporkan EC33. Tidak mengubah relay dan tidak memastikan kondisi sambungan fisik.",
+  "U"
+ ],
+ [
+  "Sensor",
+  "SENSORSET#",
+  "Parameter sensor",
+  "Baca konfigurasi sensor. Empat nilai terakhir 10,2,3,1 adalah pengaturan, bukan ukuran sudut atau persentase gerakan.",
+  "U"
+ ],
+ [
+  "Sensor",
+  "SENALM#",
+  "Status alarm getaran",
+  "Periksa apakah alarm getaran perangkat aktif. Status Defense diperiksa terpisah lewat STATUS#.",
+  "U"
+ ],
+ [
+  "Pelacakan",
+  "TIMER,<ON>,<OFF>#",
+  "Ubah interval lokasi",
+  "Dua interval dalam detik. Gunakan Tracking & hemat daya untuk AUTO, MAX, MEDIUM, NORMAL, CUSTOM atau Quick. Format mentah ditolak.",
+  "U"
+ ],
+ [
+  "Perangkat",
+  "VERSION#",
+  "Versi firmware",
+  "Meminta identitas versi perangkat lunak untuk dicocokkan dengan panduan yang sesuai.",
+  "M"
+ ],
+ [
+  "Perangkat",
+  "ICCID#",
+  "Identitas SIM",
+  "Meminta nomor seri kartu SIM, berbeda dari nomor telepon. Untuk pemantauan di web gunakan Cek SIM sekarang melalui PARAM#.",
+  "M"
+ ],
+ [
+  "Perangkat",
+  "GMT#",
+  "Baca zona waktu",
+  "Melihat zona waktu perangkat. Dashboard SAGAR TRACK menampilkan WIB.",
+  "M"
+ ],
+ [
+  "Perangkat",
+  "GMT,<arah>,<jam>,<menit>#",
+  "Atur zona waktu",
+  "Mengubah selisih waktu lokal terhadap GMT. Format arah dan menit bergantung firmware.",
+  "M"
+ ],
+ [
+  "Lokasi",
+  "666#",
+  "Permintaan alamat",
+  "Alternatif permintaan lokasi. Hasil dapat bergantung pada layanan penerjemah koordinat dan kanal SMS.",
+  "M"
+ ],
+ [
+  "Lokasi",
+  "URL#",
+  "Tautan lokasi",
+  "Meminta lokasi dalam bentuk tautan bila tersedia. Jangan membagikan tautan lokasi pribadi.",
+  "M"
+ ],
+ [
+  "Lokasi",
+  "POSITION#",
+  "Permintaan posisi",
+  "Alternatif permintaan lokasi atau alamat. Gunakan WHERE# untuk membaca posisi melalui terminal.",
+  "M"
+ ],
+ [
+  "Pelacakan",
+  "HBT#",
+  "Baca heartbeat",
+  "Meminta interval komunikasi berkala. Nilai ini juga dapat muncul dalam balasan PARAM#.",
+  "M"
+ ],
+ [
+  "Pelacakan",
+  "HBT,<T1>,<T2>#",
+  "Atur heartbeat",
+  "Mengatur jeda komunikasi saat kontak ON dan OFF. Heartbeat baru belum tentu memuat koordinat baru.",
+  "U"
+ ],
+ [
+  "Pelacakan",
+  "SZCS#ACC_OFF_FREQ=<detik>",
+  "Posisi saat parkir",
+  "Mengatur periode laporan posisi saat kontak OFF pada varian tertentu. Dapat memengaruhi hemat daya.",
+  "M"
+ ],
+ [
+  "Pelacakan",
+  "SZCS#ANGLEVALUE=<profil>",
+  "Laporan saat belok",
+  "Mengatur pemicu laporan berdasarkan perubahan arah perjalanan. Tidak mengukur kemiringan motor di standar samping.",
+  "M"
+ ],
+ [
+  "Pelacakan",
+  "CXCS#ANGLEVALUE",
+  "Baca parameter belokan",
+  "Memeriksa konfigurasi pelaporan saat arah perjalanan berubah.",
+  "M"
+ ],
+ [
+  "Pelacakan",
+  "BLINDINFO#",
+  "Memori posisi",
+  "Memeriksa penyimpanan lokal titik perjalanan ketika koneksi terputus.",
+  "M"
+ ],
+ [
+  "Pelacakan",
+  "BLINDINIT#",
+  "Hapus memori posisi",
+  "Mengosongkan riwayat lokal perangkat. Titik yang belum diunggah dapat hilang.",
+  "M"
+ ],
+ [
+  "Jaringan",
+  "SERVER#",
+  "Baca server",
+  "Memeriksa tujuan pengiriman data perangkat.",
+  "M"
+ ],
+ [
+  "Jaringan",
+  "SERVER,0,<IP>,<port>,0#",
+  "Server melalui IP",
+  "Menetapkan tujuan dengan alamat IP. Salah tujuan dapat memutus koneksi ke SAGAR TRACK.",
+  "M"
+ ],
+ [
+  "Jaringan",
+  "SERVER,1,<domain>,<port>,0#",
+  "Server melalui domain",
+  "Mengganti tujuan menggunakan nama host. Akses jarak jauh dapat hilang jika tujuan tidak terjangkau.",
+  "M"
+ ],
+ [
+  "Jaringan",
+  "APN,<APN>,<pengguna>,<sandi>#",
+  "Profil data SIM",
+  "Menentukan APN dan autentikasi operator. Gunakan informasi resmi penyedia SIM IoT. Jangan ketik kredensial di sini.",
+  "M"
+ ],
+ [
+  "Jaringan",
+  "SZCS#SERV2 ADDR",
+  "Baca pilihan jaringan",
+  "Memeriksa preferensi jaringan seluler. Ejaan mengikuti manual varian Quectel dan belum diverifikasi.",
+  "M"
+ ],
+ [
+  "Jaringan",
+  "SZCS#SERV2 ADDR=<mode>",
+  "Pilihan jaringan",
+  "Mengatur preferensi 4G, 2G atau otomatis. Pilihan yang tidak didukung dapat memutus komunikasi.",
+  "M"
+ ],
+ [
+  "Daya",
+  "SENDS,<menit>#",
+  "Jeda sebelum tidur",
+  "Mengatur waktu menuju mode tidur setelah kontak OFF pada varian yang mendukungnya.",
+  "S"
+ ],
+ [
+  "Daya",
+  "CXCS#SLPDISCONNECT",
+  "Baca koneksi saat tidur",
+  "Memeriksa kebijakan koneksi perangkat saat mode tidur.",
+  "M"
+ ],
+ [
+  "Daya",
+  "SZCS#SLPDISCONNECT=<mode>",
+  "Koneksi saat tidur",
+  "Mengatur apakah koneksi platform dipertahankan saat tidur. Beberapa mode juga memengaruhi akses SMS.",
+  "M"
+ ],
+ [
+  "Daya",
+  "SZCS#MTK_DISSLP=<mode>",
+  "Tidur modul komunikasi",
+  "Mengatur perilaku tidur modul pada varian tertentu. Dukungan pada modem unit ini belum terbukti.",
+  "S"
+ ],
+ [
+  "Daya",
+  "SZCS#GPS_DISSLP=<mode>",
+  "Tidur modul GPS",
+  "Memengaruhi ketersediaan posisi ketika perangkat menghemat daya.",
+  "S"
+ ],
+ [
+  "Daya",
+  "SZCS#GT06IEXVOL=2",
+  "Laporan tegangan eksternal",
+  "Mengatur penyertaan tegangan suplai dalam laporan protokol. Bukan pengaturan ambang alarm aki di web.",
+  "M"
+ ],
+ [
+  "Daya",
+  "SZCS#GT06SEL=0#GT06IEXVOL=2",
+  "Format laporan tegangan",
+  "Varian konfigurasi gabungan untuk pelaporan tegangan eksternal. Perubahan protokol dapat memengaruhi pembacaan data.",
+  "S"
+ ],
+ [
+  "Daya",
+  "POWERALM#",
+  "Status alarm daya",
+  "Memeriksa konfigurasi alarm kehilangan suplai eksternal.",
+  "M"
+ ],
+ [
+  "Daya",
+  "POWERALM,ON,<M>,<T1>,<T2>#",
+  "Aktifkan alarm daya",
+  "Mengatur jalur alarm dan jeda pemeriksaan suplai. Panduan berbeda mengenai koma terakhir. Verifikasi format khusus unit.",
+  "S"
+ ],
+ [
+  "Daya",
+  "POWERALM,OFF#",
+  "Nonaktifkan alarm daya",
+  "Menghentikan alarm perangkat saat suplai terputus. Dapat mengurangi deteksi pencabutan aki.",
+  "M"
+ ],
+ [
+  "Sensor",
+  "SENALM,ON,0#",
+  "Aktifkan alarm getaran",
+  "Mengaktifkan alarm perangkat. Filter notifikasi berulang di SAGAR TRACK bekerja secara terpisah.",
+  "M"
+ ],
+ [
+  "Sensor",
+  "SENALM,OFF#",
+  "Nonaktifkan alarm getaran",
+  "Menghentikan alarm sensor dari perangkat. Untuk mengurangi notifikasi saja gunakan pengaturan Anti-Tamper.",
+  "M"
+ ],
+ [
+  "Sensor",
+  "MOVING,ON,<meter>,0#",
+  "Alarm perpindahan",
+  "Mengatur alarm jarak di perangkat bila didukung. Smart Parking 50 m di web memakai logika tersendiri.",
+  "S"
+ ],
+ [
+  "Sensor",
+  "SZCS#ACCLINE=1",
+  "ACC virtual",
+  "Menafsirkan aktivitas dari sensor gerak. Dapat berbeda dari keadaan kunci kontak yang sebenarnya.",
+  "M"
+ ],
+ [
+  "Sensor",
+  "SZCS#ACCLINE=0",
+  "Matikan ACC virtual",
+  "Menonaktifkan penentuan kontak dari sensor. Periksa jalur ACC fisik sebelum mengubah konfigurasi.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "RELAY,1#",
+  "Permintaan penguncian fisik",
+  "Dapat memengaruhi mesin sesuai instalasi. Terminal SAGAR TRACK menolak perubahan relay fisik. Simulasi tidak mengubah keluaran.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "RELAY,0#",
+  "Permintaan pemulihan fisik",
+  "Meminta pemulihan keluaran relay. Balasan perangkat tidak membuktikan keadaan rangkaian kendaraan.",
+  "U"
+ ],
+ [
+  "Keamanan",
+  "SZCS#SOURCE_OFF_TYPE",
+  "Kebijakan relay",
+  "Keluarga pengaturan perilaku pemutusan. Berisiko memengaruhi mesin. Hanya nama parameter ditampilkan.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "PWDSW,ON#",
+  "Proteksi perintah",
+  "Mengaktifkan proteksi kata sandi perangkat pada firmware yang mendukungnya. Terpisah dari sandi web.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "PWDSW,OFF#",
+  "Status proteksi perangkat",
+  "Menonaktifkan proteksi kata sandi perangkat dan dapat mengurangi keamanan akses.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "SETIPLOCK=<sandi>,1#",
+  "Kunci tujuan server",
+  "Membatasi perubahan alamat tujuan pelacak. Kehilangan sandi dapat menghambat pemulihan.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "SETIPLOCK=<sandi>,0#",
+  "Buka kunci tujuan",
+  "Membuka pembatasan perubahan tujuan server. Jangan masukkan kata sandi akun web.",
+  "M"
+ ],
+ [
+  "Keamanan",
+  "PASSWORD,<lama>,<baru>#",
+  "Sandi perangkat",
+  "Mengganti kredensial perangkat, terpisah dari akun SAGAR TRACK. Jangan memasukkan sandi ke terminal ini.",
+  "M"
+ ],
+ [
+  "Perawatan",
+  "RESET#",
+  "Mulai ulang",
+  "Memulai ulang perangkat dan dapat memutus komunikasi sementara.",
+  "M"
+ ],
+ [
+  "Perawatan",
+  "FACTORY#",
+  "Reset sebagian",
+  "Mengembalikan sejumlah pengaturan bawaan. Parameter yang dipertahankan dapat berbeda antarversi firmware.",
+  "M"
+ ],
+ [
+  "Perawatan",
+  "FACTORYALL#",
+  "Reset penuh",
+  "Mengembalikan konfigurasi bawaan. Server dan APN berpotensi hilang sehingga akses fisik mungkin diperlukan.",
+  "M"
+ ]
+];
+function acDictionary(commands,fill){
+ const sources={U:'Uji TRACK-NMAX',M:'Manual EC33 · belum diuji di unit ini',S:'SmartGPS · belum diuji di unit ini'};
+ const modes={read:'Diizinkan di terminal',tool:'Lewat tombol SAGAR',ref:'Hanya lewat Flespi*'};
+ const access=code=>commands.includes(code)?'read':code==='TIMER,<ON>,<OFF>#'?'tool':'ref';
+ const find=$('dcFind'),mode=$('dcMode'),cat=$('dcCat'),list=$('dcList');
+ cat.replaceChildren(new Option('Semua kategori',''));
+ for(const name of [...new Set(acLibrary.map(r=>r[0]))].sort())cat.append(new Option(name,name));
+ function paint(){
+  const term=find.value.toLowerCase().trim();
+  list.replaceChildren();let count=0;
+  for(const [group,code,title,note,source] of acLibrary){
+   const kind=access(code);
+   if((cat.value&&cat.value!==group)||(mode.value&&mode.value!==kind)||![group,code,title,note,sources[source]].join(' ').toLowerCase().includes(term))continue;
+   count++;const item=document.createElement('div');item.className='dcItem '+kind;
+   const add=(tag,t)=>{const el=document.createElement(tag);el.textContent=t;item.append(el)};
+   add('small',group+' · '+sources[source]);add('code',code);add('strong',title);add('p',note);add('span',modes[kind]);
+   if(kind==='read')acButton(item,'Isi terminal',()=>fill(code));
+   if(kind==='tool')acButton(item,'Buka Tracking',()=>{$('acTabs').children[0].click();$('acTools').scrollIntoView({block:'start'})});
+   list.append(item)
+  }
+  setText('dcCount',count+' dari '+acLibrary.length+' entri'+(count?'':' · Coba kata lain atau reset filter.'));
+ }
+ function reset(){find.value=mode.value=cat.value='';paint()}
+ $('dcReset').onclick=reset;find.oninput=mode.onchange=cat.onchange=paint;reset();
+ $('acInput').oninput=()=>{
+  const v=$('acInput').value.trim().toUpperCase();
+  setText('acHint',!v?'':commands.includes(v)?'Diizinkan di terminal.':v.startsWith('TIMER,')?'Gunakan tombol Tracking & hemat daya.':acLibrary.some(r=>r[1]===v)?'Tidak diizinkan di SAGAR TRACK · Hanya lewat Flespi* jika didukung.':'Kode belum lengkap atau tidak diizinkan. Lihat kamus.')
+ };
+}
+
+function openVehicle(v){
+ if(!v)return toast('Kendaraan','Pilih kendaraan terlebih dahulu.','info');
+ const form=$('vehicleForm'),fields=form.elements;
+ form.dataset.vehicle=String(v.id);
+ fields.vehicle_type.replaceChildren(...[['motorcycle','Sepeda motor'],['car','Mobil'],['other','Lainnya']].map(([key,label])=>new Option(label,key)));
+ if(v.vehicle_type&&!['car','motorcycle','other'].includes(v.vehicle_type))fields.vehicle_type.add(new Option(v.vehicle_type,v.vehicle_type));
+ for(const key of ['name','vehicle_type','plate_number','brand','model','vehicle_year','color'])fields.namedItem(key).value=v[key]??(key==='vehicle_type'?'motorcycle':'');
+ fields.vehicle_year.max=new Date().getFullYear()+1;
+ setText('vehTarget',vehicleName(v)+' · Profil di SAGAR TRACK');setText('vehError','');
+ $('vehicleDialog').showModal();
+}
+function bindProfileAndRead(){
+ $('readAll').onclick=async()=>{
+  if(STATE.readBusy)return;
+  const session=STATE.sessionGeneration;
+  STATE.readBusy=true;$('readAll').disabled=true;setText('readNote','Menandai pemberitahuan…');
+  try{
+   const r=await api('/api/notifications/read-all',{method:'POST'});
+   if(session!==STATE.sessionGeneration)return;
+   notifSeq++;STATE.unreadTotal=0;
+   STATE.notifications.forEach(n=>n.is_read=1);renderNotifications();renderSummary();
+   setText('readNote',r.updated+' pemberitahuan ditandai sudah dibaca.');
+   await loadNotifications().catch(()=>{if(session===STATE.sessionGeneration)setText('readNote','Tersimpan. Muat ulang untuk melihat pesan terbaru.')});
+  }catch(e){if(session===STATE.sessionGeneration)setText('readNote','Gagal menandai pesan. '+e.message)}
+  finally{if(session===STATE.sessionGeneration){STATE.readBusy=false;renderNotifications()}}
+ };
+ $('editVehicleButton').onclick=()=>openVehicle(selectedVehicle());
+ const dialog=$('vehicleDialog'),form=$('vehicleForm');
+ $('vehCancel').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if($('vehSave').disabled)e.preventDefault()};
+ form.onsubmit=async e=>{
+  e.preventDefault();if($('vehSave').disabled)return;
+  const id=form.dataset.vehicle,session=STATE.sessionGeneration,body=Object.fromEntries(new FormData(form));
+  body.vehicle_year=body.vehicle_year?Number(body.vehicle_year):null;
+  $('vehSave').disabled=$('vehCancel').disabled=true;
+  setText('vehError','Menyimpan…');
+  try{
+   const d=await api('/api/vehicles/'+encodeURIComponent(id)+'/profile',{method:'POST',body});
+   if(session!==STATE.sessionGeneration)return;
+   const v=STATE.vehicles.find(x=>String(x.id)===id);
+   if(v)Object.assign(v,d.profile);
+   dialog.close();renderVehicleSelector();renderVehicleManagement();renderVehicleList();renderVehicleDetails();
+   toast('Kendaraan','Data kendaraan tersimpan.','success');
+  }catch(err){if(session===STATE.sessionGeneration)setText('vehError',err.message)}
+  finally{$('vehSave').disabled=$('vehCancel').disabled=false}
+ };
+}

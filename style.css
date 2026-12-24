@@ -3913,3 +3913,39 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .quick-fix{padding:12px 14px;margin:12px 0;border:1px solid #cc942a77;border-radius:10px;background:#d9a12216;line-height:1.55;font-size:13px}
 .quick-fix[data-fresh=true]{background:#12b98115;border-color:#12b98180}
 .quick-fix[hidden]{display:none}
+#pageAdvanced [hidden]{display:none!important}
+#pageAdvanced .acBox{padding:20px;margin-bottom:16px;display:grid;gap:14px;align-content:start;min-width:0}
+#acGate{max-width:470px;margin:5vh auto}
+.acBox p,.acBox output,#acRows{font-size:14px;line-height:1.6}
+.acBox input{width:100%;display:block;margin:8px 0 12px;padding:12px;border:1px solid #546a85;border-radius:9px;background:#101e31;color:#f1f7ff;font-size:16px;color-scheme:dark}
+.acGrid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+#acReply{white-space:pre-wrap;overflow-wrap:anywhere;background:#08111f;color:#71e3c1;border-radius:10px;min-height:128px;padding:15px;line-height:1.65}
+#acReply:empty:after{content:'Balasan perangkat akan muncul di sini.';color:#90a7c1}
+#acCodes,#acTabs{display:flex;gap:8px;flex-wrap:wrap}
+#acCodes button{width:100%;justify-content:flex-start;text-align:left}
+#acRows .detail-row,.acBox .button-group{flex-wrap:wrap;gap:8px}
+#acError{color:#ff938c}
+#acInput,#acReply{font-family:monospace}
+@media(max-width:800px){.acGrid{grid-template-columns:minmax(0,1fr);gap:0}#pageAdvanced .acBox{padding:14px}}
+.dictFilter{display:grid;grid-template-columns:2fr 1.4fr 1fr auto;gap:12px;align-items:end}
+.dictFilter label{min-width:0;font-size:13px}
+.dictFilter select,#dcFind{background:#101e31;color:#eef6ff;border:1px solid #546a85;border-radius:9px;display:block;margin:7px 0 0;padding:10px;width:100%;height:45px;font-size:15px}
+#dcList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(288px,100%),1fr));gap:12px;max-height:70vh;overflow:auto;padding:2px}
+.dcItem{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;padding:16px;border-radius:12px;border:1px solid #344961;background:#101e31;color:#eff6ff;overflow-wrap:anywhere}
+.dcItem small,.dcItem p{color:#bfd0e6;margin:0}.dcItem code{font:600 15px monospace;color:#99caff;white-space:normal}
+.dcItem span{border-radius:6px;font-size:12px;padding:6px 9px;font-weight:600;background:#41252d;color:#ffbfbe;margin-top:auto}
+.dcItem.read span{color:#93f3ce;background:#123b35}.dcItem.tool span{background:#42341e;color:#ffdc92}
+#acDictionary summary{cursor:pointer}#acDictionary a{color:#97c6ff}#acHint{display:block;margin-bottom:8px}
+@media(max-width:820px){.dictFilter{grid-template-columns:1fr 1fr}.dictFilter label:first-child,.dictFilter button{grid-column:1/-1}}
+#vehicleDialog{width:min(94vw,540px);max-height:88dvh;overflow:auto;margin:auto;padding:22px;border:1px solid #354967;border-radius:16px;color:#eef5ff;background:#111e30}
+#vehicleDialog::backdrop{background:#020710bc}
+#vehicleForm{display:grid;gap:15px}
+#vehTarget{color:#abbdd4;overflow-wrap:anywhere}
+.vehGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vehGrid label{display:grid;gap:6px;min-width:0;font-size:14px}
+.vehGrid input,.vehGrid select{color:#eef5ff;background:#17273c;border:1px solid #53657e;border-radius:9px;padding:10px;width:100%;min-width:0;font-size:16px}
+#vehError{color:#ffb2ab}
+#vehicleManagementList .package-item,.card-header:has(#readAll){flex-wrap:wrap;gap:10px}
+#vehicleManagementList .package-item .flex-1{min-width:130px;overflow-wrap:anywhere}
+.readNote:not(:empty){padding:14px 20px 0;font-size:14px}
+@media(max-width:520px){.vehGrid{grid-template-columns:1fr}#vehicleDialog{padding:16px}}
