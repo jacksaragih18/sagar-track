@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.20.0
+   VERSION 1.20.2
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.20.0",
+    VERSION: "1.20.2",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -487,7 +487,7 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
-    $('physicalHistory').dataset.id='';$('physicalHistory').replaceChildren();
+    paintLamp();$('physicalHistory').dataset.id='';$('physicalHistory').replaceChildren();
     for(const k of ['physicalReport','physicalGPS','physicalQuick'])setText(k,'');
     $('vehicleDialog').close();$('vehicleForm').reset();setText('readNote','');
     STATE.unreadTotal=null; STATE.readBusy=false;
@@ -1460,7 +1460,7 @@ async function selectVehicle(id) {
 
     clearDistance();
     if(STATE.currentPage==='advanced')acClose();
-    $('physicalHistory').dataset.id='';
+    paintLamp();$('physicalHistory').dataset.id='';
     STATE.vehicleId = vehicle.id;
     STATE.vehicleScope = String(vehicle.id);
 
@@ -5782,6 +5782,15 @@ function vrShow(stage,msg={}){
  $('vrSubmit').textContent=warn?'Ya, lanjutkan':finish?'Aktifkan darurat':stage==='again'?'Verifikasi ulang':'Lanjutkan';
  setText('vrTitle',warn?'Aktifkan mode darurat?':finish?'Konfirmasi darurat':stage==='again'?'Masukkan kembali kata sandi':vrNames[vrIntent.op]+(vrIntent.telegram?' · Telegram':''));
  setText('vrHelp',warn?'ACC '+(msg.acc?'ON':'OFF')+' · '+msg.speed+' km/jam. Kunci virtual menunggu ACC OFF dan 0 km/jam maksimal 30 menit. Quick Tracking akan meminta interval GPS nyata 5 detik selama 30 menit.':finish?'Pelaporan GPS nyata akan diminta setiap 5 detik. Quick yang sudah aktif tetap mengikuti jadwal semula. Pembatalan kunci tidak menghentikan Quick. Relay fisik tetap sama.':stage==='again'?'Verifikasi kedua untuk permintaan darurat.':vrIntent.op==='cancel'?'Batalkan permintaan saja. Quick Tracking tetap terpisah.':vrIntent.op!=='lock'?'Relay fisik tidak berubah.':'Relay fisik tidak berubah. Jika ACC OFF dan kecepatan 0 km/jam, kata sandi langsung memproses kunci virtual.');
+ if(stage==='ask'){
+   pass.required=false;pass.disabled=true;$('vrPassBox').hidden=true;
+   const off=vrIntent.op==='lock';
+   setText('vrTitle',off?'Apakah Anda ingin mematikan relay virtual?':'Apakah Anda ingin menyalakan relay virtual?');
+   setText('vrHelp','Simulasi '+(off?'OFF':'ON')+' · Relay fisik motor tidak berubah. Pilih Ya untuk melanjutkan ke verifikasi kata sandi akun.');
+   $('vrBack').textContent='Tidak';$('vrSubmit').textContent='Ya';
+   if(!dialog.open)dialog.showModal();
+   $('vrBack').focus();return;
+ }
  if(!dialog.open)dialog.showModal();
  (warn?$('vrBack'):finish?word:pass).focus();
 }
@@ -5794,7 +5803,7 @@ function vrBind(){
      if(!op)return;
      vrIntent={op,rev:vrState.rev,telegram:act==='approve',confirm:true};
      setText('vrTitle',vrNames[op]+(vrIntent.telegram?' · Telegram':''));
-     vrShow('first');
+     vrShow(op==='lock'||op==='unlock'?'ask':'first');
    };
  }
  $('vrBack').onclick=()=>dlg.close();
@@ -5802,6 +5811,7 @@ function vrBind(){
  form.onsubmit=e=>{
    e.preventDefault();if(!vrIntent||vrBusy)return;
    const stage=form.dataset.stage;
+   if(stage==='ask'){vrShow('first');return}
    if(stage==='warning'){vrShow('again');return}
    const payload={...vrIntent,...(stage==='finish'?{step:'finish',word:$('vrWord').value}:{password:$('vrPassword').value,...(stage==='again'?{step:'again',agree:true}:{})})};
    form.reset();$('vrSubmit').disabled=true;$('vrBack').disabled=true;
@@ -5856,7 +5866,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.20.0
+   VERSION 1.20.2
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -6408,12 +6418,25 @@ function bindProfileAndRead(){
  };
 }
 
-let relayViewSeq=0;
-async function refreshPhysical(){
+let relayViewSeq=0,ecExpiry=0;
+function paintLamp(state='unknown'){
+ clearTimeout(ecExpiry);
+ $('ecLamp').dataset.state=state;
+ setText('ecLamp',state==='on'?'ON · Relay 0 · Terbuka':state==='off'?'OFF · Relay 1 · Terkunci':'Status EC33 belum terkonfirmasi');
+}
+function updateLamp(d){
+ const age=Date.now()/1000-Number(d.stamp);
+ if(!d.current||typeof d.locked!=='boolean'||!Number.isFinite(age)||age>=120||age< -10){paintLamp();return false;}
+ paintLamp(d.locked?'off':'on');
+ ecExpiry=setTimeout(()=>{paintLamp();setText('physicalReport','Laporan EC33 lebih dari 120 detik · '+formatDateTime(d.stamp));setText('physicalGPS','Perbarui untuk memeriksa ulang posisi dan ACC.')},(120-age)*1000);
+ return true;
+}
+async function refreshPhysical(manual=false){
  if(!STATE.vehicleId)return;
  const rev=++relayViewSeq,id=STATE.vehicleId,session=STATE.sessionGeneration;
  const valid=()=>rev===relayViewSeq&&session===STATE.sessionGeneration&&id===STATE.vehicleId;
  const list=$('physicalHistory');
+ if(list.dataset.id!==String(id))paintLamp();
  if(list.dataset.id!==String(id)){
   list.dataset.id=String(id);list.replaceChildren();
   setText('physicalReport','Memeriksa laporan…');setText('physicalGPS','');setText('physicalQuick','');
@@ -6421,7 +6444,8 @@ async function refreshPhysical(){
  try{
   const d=await api(vehiclePath('relay-view'),{timeout:18000});
   if(!valid())return;
-  setText('physicalReport',d.locked==null?'Belum ada data relay':(d.locked?'Terkunci':'Terbuka')+' · '+(d.current?'laporan terbaru':'data lama atau waktu tidak valid')+' · '+formatDateTime(d.stamp));
+  const recent=updateLamp(d);
+  setText('physicalReport',d.locked==null?'Belum ada data relay':(d.locked?'EC33 melaporkan terkunci':'EC33 melaporkan terbuka')+' · '+(recent?'laporan terbaru':'data lama atau waktu tidak valid')+' · '+formatDateTime(d.stamp));
   setText('physicalGPS','ACC '+(d.acc==null?'belum terkonfirmasi':d.acc?'ON':'OFF')+' · '+(d.fix?'Posisi valid · '+d.speed+' km/jam':'Posisi atau kecepatan belum valid dalam 120 detik')+' · '+formatDateTime(d.fixTime));
   setText('physicalQuick','Quick saat kontak ON dan relay terkunci · '+(d.enabled?'Aktif':'Nonaktif'));
   list.replaceChildren();
@@ -6431,7 +6455,7 @@ async function refreshPhysical(){
    p.textContent=formatDateTime(row.stamp)+' · '+(row.incident?'Kontak ON saat terkunci':row.locked?'Terkunci':'Terbuka')+(row.note?' · '+row.note:'');
    list.append(p);
   }
- }catch(e){if(valid()){setText('physicalReport','Pembaruan gagal. '+e.message);setText('physicalGPS','');setText('physicalQuick','')}}
+ }catch(e){if(valid()){paintLamp();setText('physicalReport','Pembaruan gagal. '+e.message);setText('physicalGPS','');setText('physicalQuick','')}}
 }
 function configureRelayQuick(d){
  const btn=$('physicalToggle');btn.hidden=typeof d.relayQuick!=='boolean';
