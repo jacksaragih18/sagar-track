@@ -3972,3 +3972,11 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .hxPlot svg,.hxPlot input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
 .hxPlot input{opacity:0;cursor:crosshair}
 .hxPlot:focus-within{outline:2px solid #568efd}
+
+#antiTow .card-body{display:grid;gap:12px;line-height:1.55}
+#antiTow p,#towList time{color:#a4bbd5;font-size:13px;margin:0}
+#towState{border-left:3px solid #61a9ff;padding:10px 14px;background:#172943;border-radius:4px;color:#ebf5ff}
+#antiTow summary{cursor:pointer;font-weight:600}
+#towList{padding:0;max-height:300px;overflow:auto}
+#towList li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 0;border-top:1px solid #2a3b52}
+#towList time{min-width:168px}

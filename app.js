@@ -5,12 +5,12 @@ let hxSeq=0,hxLast=0;
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.22.0
+   VERSION 1.23.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.22.0",
+    VERSION: "1.23.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -5041,7 +5041,7 @@ let parkSeq=0,parkLoaded=false,parkBusy=false;
 function resetParking(){
  parkSeq++;parkLoaded=false;parkBusy=false;
  $('parkForm').reset();$('parkSubmit').disabled=true;
- for(const k of ['parkState','parkChecked','parkDetails','parkFeedback','securityPowerAlarm'])setText(k,'');
+ for(const k of ['towState','towCheck','towList','parkState','parkChecked','parkDetails','parkFeedback','securityPowerAlarm'])setText(k,'');
 }
 async function parkingPanel(save=false){
  if(!STATE.vehicleId||parkBusy)return;
@@ -5057,6 +5057,17 @@ async function parkingPanel(save=false){
      $('parkMode').value=d.mode;$('parkRadius').value=d.radius;$('parkVib').value=d.state.vibrationFilter||'pair';parkLoaded=true;
    }
    const s=d.state,box=$('parkDetails');
+   const timeline=$('towList');
+   timeline.replaceChildren();
+   setText('towState',s.towStatus||'Menunggu evaluasi berikutnya');
+   setText('towCheck',(d.checked?'Evaluasi terakhir · '+formatDateTime(d.checked):'Belum dievaluasi')+' · Radius '+d.radius+' m'+(s.distance!=null?' · Jarak terakhir '+s.distance+' m':''));
+   for(const item of s.towLog||[]){
+     const li=createElement('li');
+     li.append(createElement('time','',formatDateTime(item.ts)),createElement('span','',item.label));
+     timeline.append(li);
+   }
+   if(!s.towLog?.length)timeline.append(createElement('li','','Belum ada kejadian sejak pembaruan.'));
+
    setText('parkState',d.label+' · '+d.radius+' m');
    setText('parkChecked',d.checked?'Evaluasi terakhir · '+formatDateTime(d.checked):'Menunggu pemeriksaan Cron');
    setText('securityPowerAlarm',s.cut==null?'Belum ada data':(s.cut?'Daya putus':'Daya terhubung')+' · '+formatDateTime(s.powerTs));
@@ -5181,6 +5192,7 @@ function bindZones(){
 }
 
 function bindEvents() {
+    $('towRefresh').onclick=()=>parkingPanel();
     $("hxRefresh").onclick=()=>hxLoad(); $("hxDays").onchange=()=>hxLoad();
     $('physicalRefresh').onclick=refreshPhysical;
     bindProfileAndRead();
@@ -5753,7 +5765,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.22.0
+   VERSION 1.23.0
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
