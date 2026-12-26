@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.23.0">
+    <link rel="stylesheet" href="./style.css?v=1.24.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.23.0"></script>
+    <script defer src="./app.js?v=1.24.0"></script>
 </head>
 
 <body>
@@ -298,7 +298,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.23.0
+                Version 1.24.0
 
             </div>
 
@@ -1460,7 +1460,28 @@
 
             </div>
 
-            <article class="card" id="antiTow">
+            <article class="card" id="nightCard">
+ <div class="card-header"><h3>🌙 Night Security</h3><button id="nightRefresh" class="btn btn-secondary" type="button">Perbarui</button></div>
+ <div class="card-body">
+  <strong id="nightStatus" role="status">Memuat status…</strong>
+  <p id="nightDetail"></p>
+  <form id="nightForm">
+   <label>Mode<select id="nightMode"><option value="auto">Otomatis</option><option value="pause">Nonaktif sementara</option><option value="off">Nonaktif permanen</option></select></label>
+   <label id="nightPause" hidden>Durasi sejak disimpan<select id="nightHours"><option value="1">1 jam</option><option value="2">2 jam</option><option value="4">4 jam</option><option value="8">8 jam</option></select></label>
+   <label>Mulai (WIB)<input type="time" required id="nightStart" value="22:00"></label>
+   <label>Selesai (WIB)<input type="time" required id="nightEnd" value="05:00"></label>
+   <label>Jeda setelah ACC OFF (menit)<input type="number" min="0" max="120" step="1" required id="nightDelay" value="10"></label>
+   <button class="btn btn-primary" id="nightSave" disabled>Simpan mode malam</button>
+  </form>
+  <p role="status" id="nightNote"></p>
+  <details><summary>Cara kerja mode malam</summary>
+   <p>Setiap hari di semua lokasi, dengan Anti-Tamper otomatis. Radius maksimal 30 m. Getaran pertama meningkatkan pemantauan. Dua laporan berjarak 10–90 detik dapat memicu peringatan, kecuali saat hanya pencatatan dipilih.</p>
+   <p>Dalam AUTO dengan hemat daya bertingkat aktif, target interval parkir maksimal 5 menit dan setelah getaran maksimal 30 detik selama 5 menit. Quick Tracking, gerakan mencurigakan dan perlindungan daya tetap diprioritaskan. Lihat TIMER di Mode Tracking untuk hasil aktual.</p>
+   <p>Menonaktifkan mode malam tetap mempertahankan keamanan normal. Jeda dimulai ulang saat disimpan dan berakhir otomatis. Pilih Otomatis untuk mengakhiri jeda sekarang.</p>
+  </details>
+ </div>
+</article>
+<article class="card" id="antiTow">
  <div class="card-header"><h3>Deteksi perpindahan · Anti-Towing</h3><button class="btn btn-secondary" id="towRefresh" type="button">Perbarui</button></div>
  <div class="card-body">
   <strong id="towState" role="status">Menunggu pemeriksaan</strong>

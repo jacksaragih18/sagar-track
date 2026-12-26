@@ -3980,3 +3980,12 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #towList{padding:0;max-height:300px;overflow:auto}
 #towList li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 0;border-top:1px solid #2a3b52}
 #towList time{min-width:168px}
+
+#nightCard .card-body{display:grid;gap:12px}
+#nightStatus{background:#182b46;color:#d9ebff;border-left:3px solid #82afff;border-radius:5px;padding:12px}
+#nightCard p{margin:4px 0;color:#acc1db;font-size:13px;line-height:1.6}
+#nightForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:14px;align-items:end}
+#nightForm label:not([hidden]){display:grid;gap:7px;font-size:13px}
+#nightForm [hidden]{display:none}
+#nightForm input,#nightForm select{width:100%;min-width:0;background:#142138;border:1px solid #32445d;color:#fff;color-scheme:dark;border-radius:7px;padding:10px}
+#nightCard summary{cursor:pointer;font-weight:600}

@@ -5,12 +5,12 @@ let hxSeq=0,hxLast=0;
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.23.0
+   VERSION 1.24.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.23.0",
+    VERSION: "1.24.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -501,7 +501,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();resetGuard();
+    zoneReset();nightReset();resetParking();resetRides();resetGuard();
 
     stopAutoRefresh();
     stopPlayback();
@@ -1455,7 +1455,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();resetParking();resetRides();resetGuard();
+    zoneReset();nightReset();resetParking();resetRides();resetGuard();
 
     clearDistance();
     if(STATE.currentPage==='advanced')acClose();
@@ -4844,7 +4844,7 @@ async function loadCurrentPageData() {
                 break;
 
             case "security":
-                await Promise.all([refreshPhysical(),loadSecurity(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
+                await Promise.all([refreshPhysical(),nightPanel(),loadSecurity(),parkingPanel(),loadGuard("refresh"),zoneLoad(null,true)]);
 
                 break;
 
@@ -4902,7 +4902,7 @@ function startAutoRefresh() {
                 if (
                     STATE.currentPage === "security"
                 ) {
-                    await Promise.all([refreshPhysical(),parkingPanel(),loadSecurity(),loadGuard()]);
+                    await Promise.all([refreshPhysical(),Date.now()-nightAt>60000?nightPanel():null,parkingPanel(),loadSecurity(),loadGuard()]);
                     if($("zoneForm").hidden)await zoneLoad();
                 }
 
@@ -5060,7 +5060,7 @@ async function parkingPanel(save=false){
    const timeline=$('towList');
    timeline.replaceChildren();
    setText('towState',s.towStatus||'Menunggu evaluasi berikutnya');
-   setText('towCheck',(d.checked?'Evaluasi terakhir · '+formatDateTime(d.checked):'Belum dievaluasi')+' · Radius '+d.radius+' m'+(s.distance!=null?' · Jarak terakhir '+s.distance+' m':''));
+   setText('towCheck',(d.checked?'Evaluasi terakhir · '+formatDateTime(d.checked):'Belum dievaluasi')+' · Radius '+(s.activeRadius||d.radius)+' m'+(s.distance!=null?' · Jarak terakhir '+s.distance+' m':''));
    for(const item of s.towLog||[]){
      const li=createElement('li');
      li.append(createElement('time','',formatDateTime(item.ts)),createElement('span','',item.label));
@@ -5068,7 +5068,7 @@ async function parkingPanel(save=false){
    }
    if(!s.towLog?.length)timeline.append(createElement('li','','Belum ada kejadian sejak pembaruan.'));
 
-   setText('parkState',d.label+' · '+d.radius+' m');
+   setText('parkState',d.label+' · '+(s.activeRadius||d.radius)+' m'+(s.nightApplied?' · Mode malam':''));
    setText('parkChecked',d.checked?'Evaluasi terakhir · '+formatDateTime(d.checked):'Menunggu pemeriksaan Cron');
    setText('securityPowerAlarm',s.cut==null?'Belum ada data':(s.cut?'Daya putus':'Daya terhubung')+' · '+formatDateTime(s.powerTs));
    box.replaceChildren();
@@ -5192,6 +5192,10 @@ function bindZones(){
 }
 
 function bindEvents() {
+    $('nightForm').onsubmit=e=>{e.preventDefault();nightPanel(true)};
+    $('nightForm').oninput=()=>{$('nightForm').dataset.edited='1';setText('nightNote','Perubahan belum disimpan.')};
+    $('nightMode').onchange=()=>{$('nightPause').hidden=$('nightMode').value!=='pause'};
+    $('nightRefresh').onclick=()=>nightPanel();
     $('towRefresh').onclick=()=>parkingPanel();
     $("hxRefresh").onclick=()=>hxLoad(); $("hxDays").onchange=()=>hxLoad();
     $('physicalRefresh').onclick=refreshPhysical;
@@ -5765,7 +5769,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.23.0
+   VERSION 1.24.0
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -6438,4 +6442,34 @@ function hxChart(d,k,title,unit,color){
   slider.setAttribute('aria-valuetext',out.textContent);
  };
  slider.oninput();
+}
+
+let nightSeq=0,nightLoaded=false,nightBusy=false,nightAt=0;
+function nightReset(){
+ nightSeq++;nightLoaded=nightBusy=false;nightAt=0;
+ $('nightForm').reset();$('nightPause').hidden=true;$('nightSave').disabled=true;
+ for(const id of ['nightStatus','nightDetail','nightNote'])setText(id,'');
+}
+async function nightPanel(save=false){
+ if(!STATE.vehicleId||nightBusy)return;
+ const seq=++nightSeq,id=STATE.vehicleId,session=STATE.sessionGeneration;
+ const valid=()=>seq===nightSeq&&session===STATE.sessionGeneration&&id===STATE.vehicleId;
+ nightBusy=save;nightAt=Date.now();
+ const body={mode:$('nightMode').value,start:$('nightStart').value,end:$('nightEnd').value,delay:$('nightDelay').valueAsNumber,hours:Number($('nightHours').value)};
+ if(save){$('nightSave').disabled=true;setText('nightNote','Menyimpan…')}
+ try{
+  const d=await api(vehiclePath('night'),save?{method:'POST',body}:{});
+  if(!valid())return;
+  const c=d.config;
+  if(!nightLoaded||save||(!$('nightForm').dataset.edited&&c.mode!==$('nightMode').value)){
+   $('nightMode').value=c.mode;$('nightStart').value=c.start;$('nightEnd').value=c.end;$('nightDelay').value=c.delay;
+   $('nightPause').hidden=c.mode!=='pause';
+   if(c.mode==='pause')$('nightHours').value=String(Math.round((c.until-c.saved)/3600));
+   nightLoaded=true;delete $('nightForm').dataset.edited;
+  }
+  setText('nightStatus',d.status+(c.mode==='pause'?' hingga '+formatDateTime(c.until):''));
+  setText('nightDetail',[c.start+'–'+c.end+' WIB setiap hari','Jeda '+c.delay+' menit','Radius '+d.radius+' m',d.boostUntil?'Pemantauan hingga '+formatDateTime(d.boostUntil):'',d.checked?'Evaluasi terakhir '+formatDateTime(d.checked):'Menunggu Cron',d.accTs?'ACC terakhir '+formatDateTime(d.accTs):''].filter(Boolean).join(' · '));
+  if(save)setText('nightNote','Tersimpan. Cron akan mengevaluasi interval pada pemeriksaan berikutnya.');
+ }catch(e){if(valid())setText('nightStatus','Gagal memuat atau menyimpan mode malam. '+e.message)}
+ finally{if(valid()){nightBusy=false;$('nightSave').disabled=!nightLoaded}}
 }
