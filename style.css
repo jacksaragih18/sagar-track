@@ -3989,3 +3989,9 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 #nightForm [hidden]{display:none}
 #nightForm input,#nightForm select{width:100%;min-width:0;background:#142138;border:1px solid #32445d;color:#fff;color-scheme:dark;border-radius:7px;padding:10px}
 #nightCard summary{cursor:pointer;font-weight:600}
+
+#dailyPanel{display:grid;gap:12px;line-height:1.6}
+#dailyPanel select{width:100%;max-width:360px;background:#15253d;color:#eef5ff;border:1px solid #354968;border-radius:8px;padding:12px}
+#dailyPanel p{font-size:13px;color:#a6bdd7;margin:0}
+#dailyBody{white-space:pre-wrap;overflow-wrap:anywhere;background:#0e192a;border-left:3px solid #538ef7;border-radius:7px;padding:18px;font:inherit;line-height:1.75;margin:4px 0}
+#dailyBody:empty{display:none}

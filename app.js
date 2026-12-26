@@ -5,12 +5,12 @@ let hxSeq=0,hxLast=0;
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.24.0
+   VERSION 1.25.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.24.0",
+    VERSION: "1.25.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -501,7 +501,7 @@ function resetPrivateState() {
     switchSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
     STATE.sessionGeneration++;
     STATE.selectionGeneration++;
-    zoneReset();nightReset();resetParking();resetRides();resetGuard();
+    zoneReset();dailyReset();nightReset();resetParking();resetRides();resetGuard();
 
     stopAutoRefresh();
     stopPlayback();
@@ -1455,7 +1455,7 @@ async function selectVehicle(id) {
     }
 
     STATE.selectionGeneration++;
-    zoneReset();nightReset();resetParking();resetRides();resetGuard();
+    zoneReset();dailyReset();nightReset();resetParking();resetRides();resetGuard();
 
     clearDistance();
     if(STATE.currentPage==='advanced')acClose();
@@ -3727,6 +3727,7 @@ setInterval(()=>{
 },1000);
 
 const alertNames = {
+ daily_report:"Laporan harian · 23.59 WIB",
  flespi_login:"Pengingat login flespi",flespi_api:"Gangguan akses API flespi",
  sim_changed:"Kartu SIM berbeda",
  external_voltage_critical:"Tegangan aki kritis", external_voltage_low:"Tegangan aki rendah",
@@ -3778,6 +3779,7 @@ function renderEditors(){
                 const group=document.createElement("fieldset");
                 group.innerHTML='<legend></legend><label><input type="checkbox" name="is_enabled"> Aktif</label><label><input type="checkbox" name="website_enabled"> Web</label><label><input type="checkbox" name="telegram_enabled"> Telegram</label><label>Jeda (detik) <input type="number" min="0" name="cooldown_seconds"></label>';
                 group.querySelector("legend").textContent=Object.hasOwn(alertNames,row.notification_type)?alertNames[row.notification_type]:row.notification_type;
+                if(row.notification_type==="daily_report")group.querySelector('[name="cooldown_seconds"]').parentElement.hidden=true;
                 return group;
             }));
         }
@@ -4731,6 +4733,7 @@ const PAGE_TITLES = {
     history: "Riwayat Perjalanan",
     security: "Keamanan",
     internet: "Internet & Kuota",
+    daily: "Laporan harian",
     health: "Kesehatan",
     advanced: "Advanced Control",
     notifications: "Notifikasi",
@@ -4853,6 +4856,7 @@ async function loadCurrentPageData() {
 
                 break;
 
+            case "daily": await dailyLoad(); break;
             case "health": await hxLoad(); break;
             case "advanced": acInit();break;
             case "notifications":
@@ -5192,6 +5196,8 @@ function bindZones(){
 }
 
 function bindEvents() {
+    $('dailyDay').onchange=dailyShow;
+    $('dailyRefresh').onclick=()=>dailyLoad();
     $('nightForm').onsubmit=e=>{e.preventDefault();nightPanel(true)};
     $('nightForm').oninput=()=>{$('nightForm').dataset.edited='1';setText('nightNote','Perubahan belum disimpan.')};
     $('nightMode').onchange=()=>{$('nightPause').hidden=$('nightMode').value!=='pause'};
@@ -5769,7 +5775,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.24.0
+   VERSION 1.25.0
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -6472,4 +6478,34 @@ async function nightPanel(save=false){
   if(save)setText('nightNote','Tersimpan. Cron akan mengevaluasi interval pada pemeriksaan berikutnya.');
  }catch(e){if(valid())setText('nightStatus','Gagal memuat atau menyimpan mode malam. '+e.message)}
  finally{if(valid()){nightBusy=false;$('nightSave').disabled=!nightLoaded}}
+}
+
+let dailySeq=0,dailyReports=[];
+function dailyReset(){
+ dailySeq++;dailyReports=[];
+ $('dailyDay').replaceChildren();$('dailyDay').disabled=true;
+ setText('dailyStatus','');setText('dailyBody','');
+}
+async function dailyLoad(){
+ const prev=$('dailyDay').value;
+ dailyReset();
+ const seq=dailySeq,session=STATE.sessionGeneration,id=STATE.vehicleId;
+ const valid=()=>seq===dailySeq&&id===STATE.vehicleId&&session===STATE.sessionGeneration;
+ if(!id){setText('dailyStatus','Pilih kendaraan dahulu.');return}
+ setText('dailyStatus','Memuat laporan…');
+ try{
+  const d=await api(vehiclePath('daily-report'),{timeout:20000});
+  if(!valid())return;
+  dailyReports=[{day:'',body:d.preview},...d.history];
+  for(const r of dailyReports){
+   const opt=document.createElement('option');
+   opt.value=r.day;opt.textContent=r.day||'Hari ini · Pratinjau';$('dailyDay').append(opt);
+  }
+  if(dailyReports.some(r=>r.day===prev))$('dailyDay').value=prev;
+  $('dailyDay').disabled=false;dailyShow();
+  setText('dailyStatus','Web '+(d.web?'aktif':'nonaktif')+' · Izin Telegram '+(d.telegram?'aktif':'nonaktif')+' · '+d.history.length+' laporan tersimpan di web');
+ }catch(e){if(valid())setText('dailyStatus','Gagal memuat laporan. '+e.message)}
+}
+function dailyShow(){
+ setText('dailyBody',dailyReports.find(r=>r.day===$('dailyDay').value)?.body||'');
 }
