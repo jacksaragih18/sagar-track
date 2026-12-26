@@ -18,7 +18,7 @@
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
           crossorigin="anonymous">
 
-    <link rel="stylesheet" href="./style.css?v=1.20.3">
+    <link rel="stylesheet" href="./style.css?v=1.21.0">
 
     <style>
         [hidden] {
@@ -54,7 +54,7 @@
             crossorigin="anonymous">
     </script>
 
-    <script defer src="./app.js?v=1.20.3"></script>
+    <script defer src="./app.js?v=1.21.0"></script>
 </head>
 
 <body>
@@ -297,7 +297,7 @@
             <div id="appVersion"
                  class="sidebar-version">
 
-                Version 1.20.3
+                Version 1.21.0
 
             </div>
 
@@ -1682,7 +1682,7 @@
 
                 <article class="card summary-card">
 
-                    <small>Pemakaian Hari Ini</small>
+                    <small>Estimasi hari ini</small>
 
                     <strong id="dataUsageToday"
                             class="summary-value">-</strong>
@@ -1691,7 +1691,7 @@
 
                 <article class="card summary-card">
 
-                    <small>Pemakaian Minggu Ini</small>
+                    <small>Estimasi minggu ini</small>
 
                     <strong id="dataUsageWeek"
                             class="summary-value">-</strong>
@@ -1700,7 +1700,7 @@
 
                 <article class="card summary-card">
 
-                    <small>Pemakaian Bulan Ini</small>
+                    <small>Estimasi bulan ini</small>
 
                     <strong id="dataUsageMonth"
                             class="summary-value">-</strong>
@@ -1709,7 +1709,26 @@
 
             </div>
 
-            <article class="card">
+            <article class="card netCard">
+ <div class="card-header"><h3>Estimasi data SIM · EC33</h3><button type="button" class="btn btn-secondary" id="netRefresh">Perbarui</button></div>
+ <div class="card-body">
+ <p role="status" id="netStatus">Menunggu data…</p>
+ <div class="netGrid">
+ <div>Data dua arah hari ini<strong id="netRaw">—</strong></div>
+ <div>Tambahan jaringan<strong id="netOver">—</strong></div>
+ <div>Pesan diterima<strong id="netMsgs">—</strong></div>
+ <div>Menit tercatat hari ini<strong id="netSamples">—</strong></div>
+ </div>
+ <p id="netStart"></p>
+ <details><summary>Cara hitung dan kalibrasi</summary>
+ <p>Worker mengambil jumlah byte dua arah dari Flespi setiap menit. Tambahan awal 80 byte per pesan masuk mengasumsikan satu paket TCP/IPv4 dan satu balasan dengan header 40 byte masing-masing. Ini perkiraan, bukan tagihan Telkomsel. Gunakan 0 untuk hanya menghitung byte Flespi.</p>
+ <p>Jeda Cron, pengiriman ulang, pembulatan operator dan sambungan lain dapat memengaruhi hasil. Pesan Telegram serta tampilan web tidak ditambahkan lagi. Paket aktif yang paling cepat kedaluwarsa dipakai lebih dahulu.</p>
+ <form id="netForm"><label>Tambahan per pesan berikutnya (byte)<input id="netExtra" type="number" required min="0" max="500" step="1"></label><button class="btn btn-primary" id="netSave" disabled>Simpan kalibrasi</button></form>
+ <output id="netFeedback" role="status"></output>
+ </details>
+ </div>
+</article>
+<article class="card">
 
                 <div class="card-header">
 
@@ -1736,7 +1755,7 @@
 
             <div class="message info">
 
-                Saldo diperbarui manual dari aplikasi operator. Riwayat pemakaian mencakup semua kartu pada perangkat ini. Total pemakaian mengikuti tanggal pencatatan selisih (WIB). Tanda — berarti belum ada catatan.
+                Total mengikuti WIB, minggu dimulai Senin. Angka mencakup pemakaian otomatis dan selisih manual yang dicatat. Koreksi saldo hanya mengubah saldo awal berikutnya. Tanda — berarti belum ada catatan. Riwayat dapat mencakup SIM sebelumnya.
 </div>
 
         </section>
@@ -2610,7 +2629,7 @@
 <form id="quotaForm">
 <h3 id="quotaTitle">Paket</h3>
 <fieldset data-kind="add">
-<label>Nama paket<input required maxlength="80" name="pkgname" placeholder="Contoh by.U 250 MB"></label>
+<label>Nama paket<input required maxlength="80" name="pkgname" placeholder="Contoh Telkomsel IoT 250 MB"></label>
 <label>Jenis<select name="kind"><option value="additional">Tambahan • paket lama tetap aktif</option><option value="replacement">Pengganti • nonaktifkan paket lama</option></select></label>
 <label>Kuota awal (MB)<input type="number" name="mb" min="0.001" step="0.001" required></label>
 <label>Harga (Rp)<input name="price" type="number" min="0" value="0" required></label>
@@ -2619,7 +2638,7 @@
 </fieldset>
 <fieldset data-kind="balance">
 <label>Paket aktif<select name="pkg"></select></label>
-<label>Sisa menurut operator (MB)<input type="number" min="0" step="0.001" name="balance" required></label>
+<label>Sisa terbaru (MB)<input type="number" min="0" step="0.000001" name="balance" required></label>
 <label>Perlakuan selisih<select name="method"><option value="correct">Koreksi saldo saja</option><option value="usage">Catat penurunan sebagai pemakaian</option></select></label>
 <small>Selisih pemakaian masuk ke tanggal pencatatan WIB. Koreksi saldo tidak mengubah total pemakaian sebelumnya.</small>
 </fieldset>

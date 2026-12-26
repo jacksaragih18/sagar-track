@@ -4,12 +4,12 @@
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.20.3
+   VERSION 1.21.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.20.3",
+    VERSION: "1.21.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -4045,13 +4045,15 @@ function clearQuota(){
     for(const id of ['adjustQuotaButton','addPackageButton','simEdit'])setDisabled(id,true);
     for(const id of ['quotaHeadline','quotaHint','quotaWarnings','simOperator','simPhoneNumber','simIccid','simActiveUntil','remainingQuota','quotaDataSource','packageList','dataUsageToday','dataUsageWeek','dataUsageMonth'])setText(id,'—');
     $('quotaBar').value=0;
+    for(const id of ['netRaw','netOver','netMsgs','netSamples','netStart','netFeedback','netStatus'])setText(id,'—');
+    $('netForm').dataset.edit='';$('netExtra').value='';$('netSave').disabled=true;
 }
 function quotaPanel(d){
     showWatch(d);
     const has=!!d.sim_card,active=(d.packages||[]).filter(p=>p.current);
     const alertText=(d.alerts||[]).join(' ');
     setText('quotaWarnings',!has?'SIM belum terdaftar.':alertText||'Tidak ada peringatan berdasarkan catatan saat ini.');
-    setText('quotaHeadline',d.total_mb?formatNumber(d.remaining_quota_mb,2)+' MB tersisa':'Belum ada paket aktif');
+    setText('quotaHeadline',d.total_mb?formatNumber(d.remaining_quota_mb,3)+' MB · estimasi sisa':'Belum ada paket aktif');
     setText('quotaHint',alertText||(d.nearest?'Berakhir terdekat '+formatDateTime(d.nearest):'Catatan manual'));
     $('quotaBar').value=d.total_mb?100*d.remaining_quota_mb/d.total_mb:0;
     for(const [id,op] of [['simEdit','prefs'],['addPackageButton','add'],['adjustQuotaButton','balance']]){
@@ -4096,7 +4098,7 @@ function editQuota(op,d,active){
             if(body.kind==='replacement'&&active.length&&!confirm('Nonaktifkan semua paket lama dan catat paket pengganti?'))return;
         }else if(op==='balance'){
             const x=active.find(y=>y.id===num('pkg'));
-            Object.assign(body,{pkg:x.id,rev:x.revision??0,kind:str('method'),mb:num('balance')});
+            Object.assign(body,{pkg:x.id,rev:x.revision??0,debited:x.debited,kind:str('method'),mb:num('balance')});
             if(body.kind==='usage'&&body.mb>x.balance){setText('quotaError','Untuk kenaikan saldo, gunakan Koreksi saldo saja.');return}
             if(body.kind==='usage'&&!confirm('Catat selisih '+formatNumber(x.balance-body.mb,3)+' MB sebagai pemakaian hari ini?'))return;
         }else Object.assign(body,{operator:str('operator'),phone:str('phone'),until:time('until'),low:num('low'),critical:num('critical'),days:num('days'),simdays:num('simdays'),warn:Number(f('warn').checked),expiry:Number(f('expiry').checked)});
@@ -4150,6 +4152,7 @@ async function loadInternet() {
 function renderInternet() {
     const data = STATE.internet || {};
     quotaPanel(data);
+    netRender(data);
 
     const sim =
         data.sim ||
@@ -4185,7 +4188,7 @@ function renderInternet() {
 
         remaining === null
             ? "—"
-            : formatNumber(remaining, 2)
+            : formatNumber(remaining, 3)
     );
 
     setText(
@@ -4193,7 +4196,7 @@ function renderInternet() {
 
         remaining === null
             ? "Belum ada saldo paket aktif"
-            : "Saldo manual dari "+formatNumber(data.total_mb,2)+" MB • cek by.U untuk saldo terbaru"
+            : "Estimasi dari "+formatNumber(data.total_mb,2)+" MB · "+(data.meter?.last?"Flespi + jaringan":"menunggu sampel")
     );
 
     const packages = getArray(
@@ -4255,14 +4258,14 @@ function renderPackages(packages) {
                 "div",
                 "package-detail",
 
-                `${formatNumber(item.balance,2)} / ${formatNumber(item.quota_mb,2)} MB · ${formatMoney(item.price)}`
+                `${formatNumber(item.balance,3)} / ${formatNumber(item.quota_mb,2)} MB · ${formatMoney(item.price)}`
             ),
 
             createElement(
                 "div",
                 "package-detail",
 
-                `Berakhir ${formatDateTime(item.expires_at)} · Saldo dicatat ${formatDateTime(item.recorded_at||item.purchased_at)}`
+                `Berakhir ${formatDateTime(item.expires_at)} · Acuan saldo ${formatDateTime(item.recorded_at||item.purchased_at)}`
             )
         );
 
@@ -5744,7 +5747,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.20.3
+   VERSION 1.21.0
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -6343,5 +6346,34 @@ function configureRelayQuick(d){
    d.relayQuick=result.enabled;toast('Quick Tracking',d.relayQuick?'Pemicu diaktifkan.':'Pemicu dinonaktifkan.','success');
   }catch(e){if(rev===AC.rev){if(e.status===403)acClose(e.message);else handleError(e)}}
   finally{if(rev===AC.rev)paint()}
+ };
+}
+
+function netRender(d){
+ const m=d.meter||{},day=m.today;
+ const old=!!m.last&&nowSeconds()-m.last>180;
+ setText('netStatus',d.sim_watch?.changed?'Dijeda · periksa perubahan SIM':!m.last?'Menunggu statistik traffic dari Flespi':(old?'Pencatatan tertunda':'Sampel terakhir')+' · '+formatDateTime(m.last)+' WIB');
+ setText('netRaw',day?formatBytes(day.raw):'—');
+ setText('netOver',day?formatBytes(day.headers):'—');
+ setText('netMsgs',day?formatNumber(day.msgs):'—');
+ const elapsed=Math.floor(((nowSeconds()+25200)%86400)/60)+1;
+ setText('netSamples',formatNumber(day?.samples||0)+' / '+formatNumber(elapsed));
+ setText('netStart',m.first?'Mulai '+formatDateTime(m.first)+' WIB · '+m.extra+' byte tambahan per pesan':'Pencatatan berjalan otomatis melalui Cron setiap menit.');
+ const input=$('netExtra'),form=$('netForm');
+ if(form.dataset.sim!==String(d.sim_card?.id)){form.dataset.sim=String(d.sim_card?.id);form.dataset.edit='';setText('netFeedback','')}
+ if(!form.dataset.edit)input.value=m.extra??80;
+ input.oninput=()=>{form.dataset.edit='1';setText('netFeedback','')};
+ $('netSave').disabled=!d.sim_card||!!d.sim_watch?.changed;
+ $('netRefresh').onclick=()=>loadInternet().catch(handleError);
+ form.onsubmit=async e=>{
+  e.preventDefault();if(!d.sim_card||STATE.internet!==d||$('netSave').disabled)return;
+  const sess=STATE.sessionGeneration,sel=STATE.selectionGeneration,active=()=>sess===STATE.sessionGeneration&&sel===STATE.selectionGeneration;
+  $('netSave').disabled=true;
+  try{
+   await api(vehiclePath('internet'),{method:'POST',body:{op:'net-extra',sim_id:d.sim_card.id,extra:input.valueAsNumber}});
+   if(!active())return;
+   form.dataset.edit='';setText('netFeedback','Tersimpan untuk sampel berikutnya.');await loadInternet();
+  }catch(err){if(active())setText('netFeedback',err.message)}
+  finally{if(active())$('netSave').disabled=false}
  };
 }

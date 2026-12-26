@@ -3948,3 +3948,12 @@ body {font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:
 .ecLamp[data-state=unknown]::before{background:#788499;border-color:#b7c3d4;box-shadow:none}
 
 .statusWide{display:grid;grid-template-columns:minmax(0,1fr);margin-bottom:18px}#physicalReport{font-size:14px;font-weight:400;opacity:.85}
+
+.netCard .card-body,.netCard details[open]{display:grid;gap:14px;line-height:1.55;font-size:14px}
+.netGrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr))}
+.netGrid div{padding:14px;background:#142338;border:1px solid #30445e;border-radius:12px;color:#c6d7ed;font-size:13px}
+.netGrid strong{display:block;font-size:20px;color:#fff;margin-top:5px}
+.netCard summary{cursor:pointer;color:#90c5ff}
+#netForm{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+#netExtra{display:block;padding:10px;background:#101e31;border:1px solid #546a85;border-radius:8px;color:#fff;font-size:16px;width:130px}
+#netStart{color:#9fb7d4}
