@@ -1,15 +1,16 @@
 
 "use strict";
+let hxSeq=0,hxLast=0;
 
 /* =====================================================
    SAGAR TRACK
    APPLICATION JAVASCRIPT
-   VERSION 1.21.0
+   VERSION 1.22.0
    ===================================================== */
 
 const CONFIG = Object.freeze({
     APP_NAME: "SAGAR TRACK",
-    VERSION: "1.21.0",
+    VERSION: "1.22.0",
 
     API_BASE:
         "https://track-api.jacksastrawansaragih.workers.dev",
@@ -486,6 +487,7 @@ function clearSession() {
     } catch {}
 }
 function resetPrivateState() {
+    hxSeq++; $("hxGrid").replaceChildren(); setText("hxStatus","");
     clearRelayReport();
 
     $('vehicleDialog').close();$('vehicleForm').reset();setText('readNote','');
@@ -4729,6 +4731,7 @@ const PAGE_TITLES = {
     history: "Riwayat Perjalanan",
     security: "Keamanan",
     internet: "Internet & Kuota",
+    health: "Kesehatan",
     advanced: "Advanced Control",
     notifications: "Notifikasi",
     settings: "Pengaturan"
@@ -4850,6 +4853,7 @@ async function loadCurrentPageData() {
 
                 break;
 
+            case "health": await hxLoad(); break;
             case "advanced": acInit();break;
             case "notifications":
                 await Promise.all([telegramPanel(),loadNotifications(),fpPanel()]);
@@ -4906,6 +4910,7 @@ function startAutoRefresh() {
                     lastQuotaRefresh=Date.now();
                     await loadInternet();
                 }
+                if(STATE.currentPage==="health" && Date.now()-hxLast>300000)await hxLoad();
                 if(STATE.currentPage==="notifications")await Promise.all([telegramPanel(),fpPanel()]);
                 await loadNotifications();
 
@@ -5176,6 +5181,7 @@ function bindZones(){
 }
 
 function bindEvents() {
+    $("hxRefresh").onclick=()=>hxLoad(); $("hxDays").onchange=()=>hxLoad();
     $('physicalRefresh').onclick=refreshPhysical;
     bindProfileAndRead();
 
@@ -5747,7 +5753,7 @@ if (
 
 /* =====================================================
    END OF SAGAR TRACK APPLICATION
-   VERSION 1.21.0
+   VERSION 1.22.0
    ===================================================== */
 
 const AC={key:'',rev:0,back:[],timer:0};
@@ -6376,4 +6382,48 @@ function netRender(d){
   }catch(err){if(active())setText('netFeedback',err.message)}
   finally{if(active())$('netSave').disabled=false}
  };
+}
+
+async function hxLoad(){
+ const seq=++hxSeq,id=STATE.vehicleId,session=STATE.sessionGeneration,sel=STATE.selectionGeneration;
+ const current=()=>seq===hxSeq&&session===STATE.sessionGeneration&&sel===STATE.selectionGeneration&&id===STATE.vehicleId&&STATE.currentPage==='health';
+ hxLast=Date.now();
+ $('hxGrid').replaceChildren();
+ setText('hxStatus',id?'Memuat riwayat…':'Pilih kendaraan dahulu.');
+ if(!id)return;
+ try{
+  const d=await api(vehiclePath('health')+'?days='+$('hxDays').value);
+  if(!current())return;
+  if(!d.rows.length){setText('hxStatus','Belum ada riwayat. Tunggu pencatatan Cron berikutnya lalu tekan Perbarui.');return}
+  const total=k=>d.rows.reduce((s,r)=>s+r[k],0);
+  setText('hxStatus',total('n')+' pemeriksaan dari '+(d.step*d.size).toLocaleString('id-ID')+' menit · Satu batang per '+(d.step<60?d.step+' menit':d.step/60+' jam')+' · Diperbarui setiap 5 menit');
+  for(const r of d.rows)r.link=r.n>r.unk?100*r.ok/(r.n-r.unk):null;
+  for(const spec of [['volt','Tegangan aki',' V','#57d8bc'],['bat','Baterai GPS','%','#88b9ff'],['gsm','Sinyal GSM','%','#bc9cff'],['sat','Satelit',' sat','#ffc371'],['link','Koneksi online','%','#56dbef']])hxChart(d,...spec);
+ }catch(e){if(current())setText('hxStatus','Riwayat gagal dimuat. '+e.message)}
+}
+function hxChart(d,k,title,unit,color){
+ const card=document.createElement('article'),link=k==='link',rows=d.rows.filter(r=>Number.isFinite(r[k]));
+ $('hxGrid').append(card);
+ card.innerHTML='<h3>'+title+'</h3>';
+ if(!rows.length){card.innerHTML+='<p>Belum ada pembacaan baru pada periode ini.</p>';return}
+ const fmt=x=>x.toLocaleString('id-ID',{maximumFractionDigits:2})+unit;
+ const time=m=>new Date(m*60000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const sum=key=>d.rows.reduce((s,r)=>s+r[key],0);
+ const low=link?0:Math.min(...rows.map(r=>r[k+'_lo'])),high=link?100:Math.max(...rows.map(r=>r[k+'_hi']));
+ const bottom=k==='volt'?Math.max(0,Math.floor(low-0.2)):0,top=unit==='%'?100:Math.ceil(high+0.2);
+ const desc=link?fmt(100*sum('ok')/(sum('n')-sum('unk')))+' online · '+sum('lost')+' offline · '+(sum('n')-sum('ok')-sum('lost')-sum('unk'))+' terlambat · '+sum('unk')+' tak diketahui (dikecualikan)':fmt(low)+' – '+fmt(high)+' · '+sum(k+'_n')+' sampel · Terakhir '+time(rows.at(-1)[k+'_ts']/60);
+ const bars=rows.map(r=>{
+  const h=Math.max(1.4,100*(r[k]-bottom)/(top-bottom));
+  return '<rect x="'+(r.i+.1)+'" y="'+(100-h)+'" width=".8" height="'+h+'" fill="'+color+'"/>';
+ }).join('');
+ card.innerHTML+='<p>'+desc+'</p><div class="hxPlot"><div><span>'+fmt(top)+'</span><span>'+fmt(bottom)+'</span></div><svg aria-hidden="true" viewBox="0 0 '+d.size+' 100" preserveAspectRatio="none">'+bars+'<rect width="1" height="100" fill="#fff" opacity=".5"/></svg><input type="range" min="0" max="'+(d.size-1)+'" aria-label="Periksa '+title+' per interval"></div><div class="hxAxis"><span>'+time(d.start)+'</span><span>'+time(d.start+d.size*d.step-1)+'</span></div><output></output>';
+ const slider=card.querySelector('input'),out=card.querySelector('output');
+ slider.value=rows.at(-1).i;
+ slider.oninput=()=>{
+  const i=Number(slider.value),r=rows.find(x=>x.i===i),m=d.start+i*d.step;
+  card.querySelector('svg').lastElementChild.setAttribute('x',i);
+  out.textContent=time(m)+' – '+time(m+d.step-1)+' · '+(!r?'Tanpa data':link?fmt(r.link)+' online · '+r.ok+' dari '+(r.n-r.unk)+' pemeriksaan diketahui':'Rerata '+fmt(r[k])+' · Min '+fmt(r[k+'_lo'])+' · Maks '+fmt(r[k+'_hi']));
+  slider.setAttribute('aria-valuetext',out.textContent);
+ };
+ slider.oninput();
 }
